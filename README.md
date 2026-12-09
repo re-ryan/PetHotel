@@ -4,13 +4,16 @@ Plataforma acadêmica que conecta tutores a hotéis, anfitriões e pet sitters, 
 
 ## Estado atual
 
-O projeto está na **Etapa 0 — preparação do ambiente**. Nesta etapa foram criados:
+O projeto está na **Etapa 1 — integração do frontend e backend**. A Etapa 0 foi preservada pela tag `etapa-0-ambiente`. Até o momento foram implementados:
 
 - backend Spring Boot com um serviço REST básico;
 - frontend React consumindo o serviço do backend;
 - mockup responsivo da página de apresentação do PetHotel;
 - interface demonstrativa de login, ainda sem autenticação real;
 - instruções para execução local.
+- serviço frontend responsável pela consulta e validação de `/api/status`;
+- tratamento separado para falha de rede, erro HTTP e resposta inválida;
+- nova tentativa de conexão e testes automatizados do contrato.
 
 CRUD, autenticação, autorização e regras de reservas pertencem às próximas etapas e ainda não foram implementados.
 O formulário de login desta etapa é apenas parte do mockup: ele não envia nem armazena credenciais.
@@ -47,6 +50,16 @@ O backend ficará disponível em `http://localhost:8080`. O endpoint criado nest
 GET http://localhost:8080/api/status
 ```
 
+Resposta esperada:
+
+```json
+{
+  "aplicacao": "PetHotel",
+  "status": "online",
+  "mensagem": "Backend conectado com sucesso."
+}
+```
+
 ### Frontend
 
 Em outro terminal:
@@ -76,9 +89,17 @@ cd backend
 
 ```bash
 cd frontend
+npm run test
 npm run lint
 npm run build
 ```
+
+## Principais desafios
+
+- manter a integração da Etapa 1 sem antecipar as operações CRUD da Etapa 2;
+- distinguir falhas de rede, respostas HTTP sem sucesso e JSON fora do contrato;
+- impedir que dados incompletos sejam exibidos como se a aplicação estivesse conectada;
+- preservar a interface aprovada enquanto o código de comunicação foi separado do componente React.
 
 ## Deploy
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
+import { StatusServiceError, consultarStatus } from './services/statusService.js'
 import './App.css'
 
 const beneficios = [
@@ -45,6 +46,23 @@ const etapas = [
   },
 ]
 
+async function obterEstadoConexao(signal) {
+  try {
+    const dados = await consultarStatus({ signal })
+    return { estado: 'online', dados }
+  } catch (erro) {
+    if (erro?.name === 'AbortError') {
+      return null
+    }
+
+    const mensagem = erro instanceof StatusServiceError
+      ? erro.message
+      : 'Não foi possível verificar a conexão.'
+
+    return { estado: 'offline', mensagem }
+  }
+}
+
 function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
   const [loginAberto, setLoginAberto] = useState(false)
@@ -53,17 +71,24 @@ function App() {
   const campoEmailRef = useRef(null)
 
   useEffect(() => {
-    fetch('/api/status')
-      .then((resposta) => {
-        if (!resposta.ok) {
-          throw new Error('Não foi possível consultar o backend.')
-        }
+    const controller = new AbortController()
+    obterEstadoConexao(controller.signal).then((proximoEstado) => {
+      if (proximoEstado) {
+        setConexao(proximoEstado)
+      }
+    })
 
-        return resposta.json()
-      })
-      .then((dados) => setConexao({ estado: 'online', dados }))
-      .catch(() => setConexao({ estado: 'offline' }))
+    return () => controller.abort()
   }, [])
+
+  const tentarNovamente = async () => {
+    setConexao({ estado: 'carregando' })
+    const proximoEstado = await obterEstadoConexao()
+
+    if (proximoEstado) {
+      setConexao(proximoEstado)
+    }
+  }
 
   useEffect(() => {
     if (!loginAberto) {
@@ -93,7 +118,7 @@ function App() {
   const rotuloConexao = {
     carregando: 'Verificando conexão',
     online: conexao.dados?.mensagem ?? 'Sistema online',
-    offline: 'Backend indisponível',
+    offline: conexao.mensagem ?? 'Backend indisponível',
   }[conexao.estado]
 
   return (
@@ -264,9 +289,24 @@ function App() {
           </div>
         </div>
         <p>Projeto acadêmico de Desenvolvimento Full Stack com React e Spring Boot.</p>
-        <div className={`connection-status ${conexao.estado}`} role="status">
-          <span className="status-dot" aria-hidden="true" />
-          {rotuloConexao}
+        <div className="connection-area">
+          <div
+            className={`connection-status ${conexao.estado}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="status-dot" aria-hidden="true" />
+            <span>{rotuloConexao}</span>
+          </div>
+          {conexao.estado === 'offline' && (
+            <button
+              className="status-retry"
+              type="button"
+              onClick={tentarNovamente}
+            >
+              Tentar novamente
+            </button>
+          )}
         </div>
       </footer>
 

@@ -589,14 +589,37 @@
   text-align: center;
 }
 
+.connection-area,
 .connection-status {
   display: flex;
-  justify-self: end;
   align-items: center;
   gap: 7px;
+}
+
+.connection-area {
+  justify-self: end;
+}
+
+.connection-status {
   color: var(--ink-600);
   font-size: 9px;
   font-weight: 650;
+}
+
+.status-retry {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--green-900);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.status-retry:hover {
+  border-color: var(--green-100);
+  background: var(--green-100);
 }
 
 .status-dot {
@@ -993,8 +1016,9 @@
     grid-template-columns: 1fr;
   }
 
-  .connection-status {
+  .connection-area {
     justify-self: start;
+    flex-wrap: wrap;
   }
 
   .login-overlay {
