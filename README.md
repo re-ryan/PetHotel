@@ -8,7 +8,7 @@ O projeto está na **Etapa 3 — Update e Delete**. As entregas anteriores foram
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
-- schema inicial do marketplace com usuários, prestadores, espécies, animais, anúncios e reservas;
+- schema inicial do marketplace com usuários, anfitriões, espécies, animais, anúncios e reservas;
 - cadastro público de tutores com validação, normalização do e-mail e senha protegida com BCrypt;
 - consulta pública das espécies ativas cadastradas no banco;
 - página responsiva de apresentação do PetHotel;
@@ -111,7 +111,7 @@ Exemplo de requisição:
 }
 ```
 
-O perfil não é recebido pelo contrato público: toda conta criada por esse endpoint recebe obrigatoriamente o perfil `TUTOR`. Prestadores ingressam na plataforma somente após contratação e cadastro realizado pela administração.
+O perfil não é recebido pelo contrato público: toda conta criada por esse endpoint recebe obrigatoriamente o perfil `TUTOR`. Anfitriões ingressam na plataforma somente após contratação e cadastro realizado pela administração.
 
 As operações de consulta, atualização e desativação disponíveis nesta etapa são:
 
@@ -175,7 +175,7 @@ O conjunto atual possui 17 testes automatizados, além das verificações de lin
 
 - modelar o banco do marketplace sem ampliar o escopo do MVP;
 - manter o Flyway como fonte de verdade do schema e o Hibernate apenas como validador;
-- garantir que o cadastro público nunca permita a criação de prestadores;
+- garantir que o cadastro público nunca permita a criação de anfitriões;
 - demonstrar a operação Read sem publicar dados pessoais de usuários;
 - preservar o histórico do tutor por desativação lógica em vez de remoção física;
 - limitar a edição aos dados permitidos sem aceitar perfil, senha ou situação pelo contrato público;

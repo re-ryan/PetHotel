@@ -1,6 +1,7 @@
 package br.edu.infnet.pethotel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -16,7 +17,7 @@ class DatabaseMigrationTests {
 
 	private static final Set<String> TABELAS_MVP = Set.of(
 			"tb_usuarios",
-			"tb_prestadores",
+			"tb_anfitrioes",
 			"tb_especies",
 			"tb_animais",
 			"tb_anuncios",
@@ -26,7 +27,7 @@ class DatabaseMigrationTests {
 	private static final Set<String> INDICES_MVP = Set.of(
 			"ix_animais_tutor",
 			"ix_animais_especie",
-			"ix_anuncios_prestador",
+			"ix_anuncios_anfitriao",
 			"ix_anuncios_localizacao",
 			"ix_anuncio_especies_especie",
 			"ix_reservas_tutor",
@@ -35,7 +36,7 @@ class DatabaseMigrationTests {
 			"ix_reserva_animais_animal");
 	private static final Set<String> IDENTIFICADORES_MVP = Set.of(
 			"id_usuario",
-			"id_prestador",
+			"id_anfitriao",
 			"id_especie",
 			"id_animal",
 			"id_anuncio",
@@ -46,12 +47,12 @@ class DatabaseMigrationTests {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void deveAplicarAsDuasMigracoesDoFlyway() {
+	void deveAplicarAsQuatroMigracoesDoFlyway() {
 		Integer quantidade = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM tb_flyway_schema_history WHERE version IS NOT NULL AND success = TRUE",
 				Integer.class);
 
-		assertEquals(2, quantidade);
+		assertEquals(4, quantidade);
 	}
 
 	@Test
@@ -62,6 +63,7 @@ class DatabaseMigrationTests {
 
 		assertTrue(tabelasCriadas.containsAll(TABELAS_MVP));
 		assertTrue(tabelasCriadas.stream().allMatch(nome -> nome.startsWith("tb_")));
+		assertFalse(tabelasCriadas.contains("tb_prestadores"));
 	}
 
 	@Test
@@ -76,6 +78,7 @@ class DatabaseMigrationTests {
 				String.class);
 
 		assertTrue(indicesCriados.containsAll(INDICES_MVP));
+		assertTrue(indicesCriados.stream().noneMatch(nome -> nome.contains("prestador")));
 		assertTrue(constraintsCriadas.stream().allMatch(nome ->
 				nome.startsWith("pk_")
 						|| nome.startsWith("fk_")
@@ -91,6 +94,7 @@ class DatabaseMigrationTests {
 
 		assertTrue(colunas.containsAll(IDENTIFICADORES_MVP));
 		assertTrue(colunas.stream().noneMatch(nome -> nome.equals("id") || nome.endsWith("_id")));
+		assertFalse(colunas.contains("id_prestador"));
 	}
 
 	@Test

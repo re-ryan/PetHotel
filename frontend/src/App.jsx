@@ -16,7 +16,7 @@ const beneficios = [
   {
     simbolo: '♡',
     titulo: 'Para quem oferece',
-    descricao: 'Prestadores divulgam seus espaços, serviços, disponibilidade e valor da diária.',
+    descricao: 'Anfitriões divulgam seus espaços, serviços, disponibilidade e valor da diária.',
   },
   {
     simbolo: '◎',
@@ -28,7 +28,7 @@ const beneficios = [
 const etapas = [
   {
     numero: '01',
-    titulo: 'Prestadores divulgam',
+    titulo: 'Anfitriões divulgam',
     descricao: 'Hotéis, creches e pet sitters publicam seus espaços e serviços.',
   },
   {
@@ -39,12 +39,12 @@ const etapas = [
   {
     numero: '03',
     titulo: 'A reserva é solicitada',
-    descricao: 'O prestador recebe a solicitação e confirma a disponibilidade do período.',
+    descricao: 'O anfitrião recebe a solicitação e confirma a disponibilidade do período.',
   },
   {
     numero: '04',
     titulo: 'A reserva é acompanhada',
-    descricao: 'Tutor e prestador acompanham a situação da solicitação até sua finalização.',
+    descricao: 'Tutor e anfitrião acompanham a situação da solicitação até sua finalização.',
   },
 ]
 
@@ -202,7 +202,7 @@ function App() {
             <h1>Encontre um lugar onde seu pet se sinta em casa.</h1>
             <p>
               Conheça espaços e serviços, escolha a opção ideal para o seu pet
-              e solicite a reserva diretamente ao prestador.
+              e solicite a reserva diretamente ao anfitrião.
             </p>
             <div className="hero-actions">
               <a className="primary-action" href="#espacos">Encontrar hospedagem</a>
@@ -234,7 +234,7 @@ function App() {
             <span className="eyebrow">Uma plataforma, diferentes possibilidades</span>
             <h2 id="benefits-title">Quem oferece cuidado encontra quem precisa.</h2>
             <p>
-              O PetHotel aproxima tutores de diferentes prestadores e organiza
+              O PetHotel aproxima tutores de diferentes anfitriões e organiza
               a jornada da descoberta ao acompanhamento da hospedagem.
             </p>
           </div>
@@ -266,7 +266,7 @@ function App() {
               apresentar seus serviços para tutores que procuram cuidado e segurança.
             </p>
             <ul className="detail-list">
-              <li>Anúncios de diferentes tipos de prestadores</li>
+              <li>Anúncios de diferentes tipos de anfitriões</li>
               <li>Espécies aceitas, capacidade e disponibilidade</li>
               <li>Solicitação de reserva diretamente ao responsável</li>
             </ul>
@@ -318,11 +318,11 @@ function App() {
 
         <section className="partner-section" id="parceria" aria-labelledby="partner-title">
           <div className="partner-heading">
-            <span className="eyebrow">Para prestadores</span>
+            <span className="eyebrow">Para anfitriões</span>
             <h2 id="partner-title">Uma parceria construída antes do primeiro anúncio.</h2>
             <p>
               A equipe conhece o serviço, alinha as condições e formaliza o contrato.
-              Só depois o prestador e seus espaços são cadastrados pela administração.
+              Só depois o anfitrião e seus espaços são cadastrados pela administração.
             </p>
           </div>
           <ol className="partner-steps">
@@ -426,7 +426,7 @@ function App() {
               <div className="login-heading">
                 <span className="eyebrow">Bem-vindo de volta</span>
                 <h2 id="login-title">Entre na sua conta</h2>
-                <p>O acesso é único para tutores, prestadores e administração.</p>
+                <p>O acesso é único para tutores, anfitriões e administração.</p>
               </div>
 
               <form

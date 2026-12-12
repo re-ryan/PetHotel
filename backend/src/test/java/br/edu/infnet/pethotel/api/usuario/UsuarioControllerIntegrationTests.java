@@ -274,7 +274,7 @@ class UsuarioControllerIntegrationTests {
 				  "nome": "%s",
 				  "email": "%s",
 				  "senha": "senha-segura",
-				  "perfil": "PRESTADOR"
+				  "perfil": "ANFITRIAO"
 				}
 				""".formatted(nome, email);
 	}

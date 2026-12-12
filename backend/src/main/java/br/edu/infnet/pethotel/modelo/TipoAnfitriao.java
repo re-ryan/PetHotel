@@ -1,6 +1,6 @@
 package br.edu.infnet.pethotel.modelo;
 
-public enum TipoPrestador {
+public enum TipoAnfitriao {
 	HOTEL,
 	CRECHE,
 	PET_SITTER

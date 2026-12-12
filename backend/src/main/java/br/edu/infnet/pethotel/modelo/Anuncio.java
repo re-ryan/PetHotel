@@ -31,8 +31,8 @@ public class Anuncio {
 	private Long id;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "id_prestador", nullable = false)
-	private Prestador prestador;
+	@JoinColumn(name = "id_anfitriao", nullable = false)
+	private Anfitriao anfitriao;
 
 	@Column(nullable = false, length = 120)
 	private String nome;
@@ -94,8 +94,8 @@ public class Anuncio {
 		return id;
 	}
 
-	public Prestador getPrestador() {
-		return prestador;
+	public Anfitriao getAnfitriao() {
+		return anfitriao;
 	}
 
 	public String getNome() {

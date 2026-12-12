@@ -75,7 +75,7 @@ test('rejeita respostas fora do contrato de tutor', async () => {
   const fetchImpl = async () => ({
     ok: true,
     status: 200,
-    json: async () => ({ ...usuarioDaApi, perfil: 'PRESTADOR' }),
+    json: async () => ({ ...usuarioDaApi, perfil: 'ANFITRIAO' }),
   })
 
   await assert.rejects(

@@ -17,12 +17,12 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "tb_prestadores")
-public class Prestador {
+@Table(name = "tb_anfitrioes")
+public class Anfitriao {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	@Column(name = "id_prestador")
+	@Column(name = "id_anfitriao")
 	private Long id;
 
 	@OneToOne(fetch = FetchType.LAZY, optional = false)
@@ -34,7 +34,7 @@ public class Prestador {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
-	private TipoPrestador tipo;
+	private TipoAnfitriao tipo;
 
 	@Column(length = 20)
 	private String telefone;
@@ -50,7 +50,7 @@ public class Prestador {
 	@Column(name = "atualizado_em", nullable = false)
 	private LocalDateTime atualizadoEm;
 
-	protected Prestador() {
+	protected Anfitriao() {
 	}
 
 	@PrePersist
@@ -77,7 +77,7 @@ public class Prestador {
 		return nomePublico;
 	}
 
-	public TipoPrestador getTipo() {
+	public TipoAnfitriao getTipo() {
 		return tipo;
 	}
 
