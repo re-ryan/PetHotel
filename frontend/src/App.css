@@ -310,7 +310,6 @@
 }
 
 .results-heading {
-  min-height: 66px;
   margin-bottom: 18px;
 }
 
@@ -774,7 +773,19 @@
 
 .site-footer p,
 .site-footer > a:last-child {
+  margin: 0;
   color: var(--ink-muted);
+  font-size: 10px;
+}
+
+.footer-meta {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.footer-connection {
   font-size: 10px;
 }
 
@@ -1236,7 +1247,7 @@
     grid-template-columns: 1fr auto;
   }
 
-  .site-footer p {
+  .site-footer .footer-meta > p:first-child {
     display: none;
   }
 

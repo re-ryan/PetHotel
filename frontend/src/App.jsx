@@ -227,7 +227,6 @@ function App() {
           <div className="listings-column">
             <div className="results-heading">
               <h1>{servicosVisiveis.length} {servicosVisiveis.length === 1 ? 'modalidade disponível' : 'modalidades disponíveis'}</h1>
-              <p className={`connection-line ${conexao.estado}`}><Icon name="shield" size={17} /><span>{rotuloConexao}</span>{conexao.estado === 'offline' && <button type="button" onClick={tentarNovamente}>Tentar novamente</button>}</p>
               {mensagemBusca && <p className="search-message" role="status">{mensagemBusca}</p>}
             </div>
 
@@ -290,7 +289,15 @@ function App() {
 
       <footer className="site-footer">
         <a className="brand" href="#inicio" aria-label="PetHotel — voltar ao início"><span className="brand-mark"><Icon name="paw" size={20} /></span><strong>Pet<span>Hotel</span></strong></a>
-        <p>Projeto acadêmico de Desenvolvimento Full Stack com React e Spring Boot.</p><a href="#inicio">Voltar ao início ↑</a>
+        <div className="footer-meta">
+          <p>Projeto acadêmico de Desenvolvimento Full Stack com React e Spring Boot.</p>
+          <p className={`connection-line footer-connection ${conexao.estado}`} role="status">
+            <Icon name="shield" size={15} />
+            <span>{rotuloConexao}</span>
+            {conexao.estado === 'offline' && <button type="button" onClick={tentarNovamente}>Tentar novamente</button>}
+          </p>
+        </div>
+        <a href="#inicio">Voltar ao início ↑</a>
       </footer>
 
       {loginAberto && (
