@@ -1,11 +1,14 @@
 package br.edu.infnet.pethotel.api.usuario;
 
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -136,6 +139,133 @@ class UsuarioControllerIntegrationTests {
 				.content(usuarioValido("Outro Ryan", "RYAN@EXAMPLE.COM")))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
+	}
+
+	@Test
+	void deveAtualizarNomeEEmailDoTutorSemAlterarPerfilOuSenha() throws Exception {
+		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+		String senhaAntes = jdbcTemplate.queryForObject(
+				"SELECT senha_hash FROM tb_usuarios WHERE id_usuario = ?",
+				String.class,
+				id);
+
+		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "  Ryan Atualizado  ",
+						  "email": "NOVO@EXAMPLE.COM",
+						  "perfil": "ADMIN",
+						  "senha": "outra-senha",
+						  "ativo": false
+						}
+						"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.nome").value("Ryan Atualizado"))
+				.andExpect(jsonPath("$.email").value("novo@example.com"))
+				.andExpect(jsonPath("$.perfil").value("TUTOR"))
+				.andExpect(jsonPath("$.ativo").value(true))
+				.andExpect(jsonPath("$.senha").doesNotExist())
+				.andExpect(jsonPath("$.senhaHash").doesNotExist());
+
+		String senhaDepois = jdbcTemplate.queryForObject(
+				"SELECT senha_hash FROM tb_usuarios WHERE id_usuario = ?",
+				String.class,
+				id);
+		assertEquals(senhaAntes, senhaDepois);
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoComDadosInvalidos() throws Exception {
+		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+
+		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{
+						  "nome": "",
+						  "email": "email-invalido"
+						}
+						"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.nome").exists())
+				.andExpect(jsonPath("$.campos.email").exists());
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoComEmailDeOutroUsuario() throws Exception {
+		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+		cadastrarTutorERetornarId("Ana", "ana@example.com");
+
+		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(atualizacaoValida("Ryan", "ANA@EXAMPLE.COM")))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
+	}
+
+	@Test
+	void deveRetornarNaoEncontradoAoAtualizarTutorInexistente() throws Exception {
+		mockMvc.perform(put("/api/usuarios/999999")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(atualizacaoValida("Ryan", "ryan@example.com")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.mensagem")
+						.value("Não foi possível encontrar o tutor com id 999999."));
+	}
+
+	@Test
+	void deveInativarTutorSemRemoverSeuRegistro() throws Exception {
+		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+
+		mockMvc.perform(delete("/api/usuarios/{id}", id))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(delete("/api/usuarios/{id}", id))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(get("/api/usuarios/{id}", id))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/usuarios"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(0));
+
+		Boolean ativo = jdbcTemplate.queryForObject(
+				"SELECT ativo FROM tb_usuarios WHERE id_usuario = ?",
+				Boolean.class,
+				id);
+		assertEquals(false, ativo);
+	}
+
+	@Test
+	void deveRetornarNaoEncontradoAoInativarTutorInexistente() throws Exception {
+		mockMvc.perform(delete("/api/usuarios/999999"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.mensagem")
+						.value("Não foi possível encontrar o tutor com id 999999."));
+	}
+
+	private Long cadastrarTutorERetornarId(String nome, String email) throws Exception {
+		MvcResult cadastro = mockMvc.perform(post("/api/usuarios")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(usuarioValido(nome, email)))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		String localizacao = cadastro.getResponse().getHeader("Location");
+		assertNotNull(localizacao);
+		return Long.valueOf(localizacao.substring(localizacao.lastIndexOf('/') + 1));
+	}
+
+	private String atualizacaoValida(String nome, String email) {
+		return """
+				{
+				  "nome": "%s",
+				  "email": "%s"
+				}
+				""".formatted(nome, email);
 	}
 
 	private String usuarioValido(String nome, String email) {

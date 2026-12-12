@@ -3,7 +3,6 @@ package br.edu.infnet.pethotel.aplicacao;
 import java.util.List;
 import java.util.Locale;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,12 +43,42 @@ public class UsuarioService {
 
 	@Transactional(readOnly = true)
 	public List<Usuario> listarTodos() {
-		return usuarioRepository.findAll(Sort.by(Sort.Direction.ASC, "nome", "id"));
+		return usuarioRepository.findByAtivoTrueOrderByNomeAscIdAsc();
 	}
 
 	@Transactional(readOnly = true)
 	public Usuario buscarPorId(Long id) {
-		return usuarioRepository.findById(id)
+		return usuarioRepository.findByIdAndAtivoTrue(id)
 				.orElseThrow(() -> new RecursoNaoEncontradoException("o usuário", id));
+	}
+
+	@Transactional
+	public Usuario atualizarTutor(Long id, String nome, String email) {
+		Usuario tutor = buscarTutorAtivo(id);
+		String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+
+		if (usuarioRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)) {
+			throw new EmailJaCadastradoException(emailNormalizado);
+		}
+
+		tutor.atualizarDados(nome.trim(), emailNormalizado);
+		return tutor;
+	}
+
+	@Transactional
+	public void inativarTutor(Long id) {
+		Usuario tutor = usuarioRepository.findById(id)
+				.filter(usuario -> usuario.getPerfil() == PerfilUsuario.TUTOR)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("o tutor", id));
+
+		if (tutor.isAtivo()) {
+			tutor.inativar();
+		}
+	}
+
+	private Usuario buscarTutorAtivo(Long id) {
+		return usuarioRepository.findByIdAndAtivoTrue(id)
+				.filter(usuario -> usuario.getPerfil() == PerfilUsuario.TUTOR)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("o tutor", id));
 	}
 }

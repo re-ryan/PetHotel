@@ -54,6 +54,15 @@ public class Usuario {
 		this.perfil = perfil;
 	}
 
+	public void atualizarDados(String nome, String email) {
+		this.nome = nome;
+		this.email = email;
+	}
+
+	public void inativar() {
+		ativo = false;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();

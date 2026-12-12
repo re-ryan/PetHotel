@@ -3,7 +3,9 @@ import test from 'node:test'
 import {
   CODIGOS_ERRO_USUARIO,
   UsuarioServiceError,
+  atualizarTutor,
   cadastrarUsuario,
+  inativarTutor,
   usuarioValido,
 } from './usuarioService.js'
 
@@ -84,4 +86,79 @@ test('rejeita respostas fora do contrato de tutor', async () => {
 
   assert.equal(usuarioValido(usuarioDaApi), true)
   assert.equal(usuarioValido({ ...usuarioDaApi, id: '1' }), false)
+})
+
+test('atualiza somente nome e e-mail do tutor informado', async () => {
+  const dados = {
+    nome: 'Ryan Atualizado',
+    email: 'novo@example.com',
+    perfil: 'ADMIN',
+    ativo: false,
+  }
+  const tutorAtualizado = {
+    ...usuarioDaApi,
+    nome: dados.nome,
+    email: dados.email,
+  }
+  const fetchImpl = async (url, opcoes) => {
+    assert.equal(url, '/api/usuarios/1')
+    assert.equal(opcoes.method, 'PUT')
+    assert.deepEqual(JSON.parse(opcoes.body), {
+      nome: dados.nome,
+      email: dados.email,
+    })
+
+    return {
+      ok: true,
+      status: 200,
+      json: async () => tutorAtualizado,
+    }
+  }
+
+  assert.deepEqual(await atualizarTutor(1, dados, { fetchImpl }), tutorAtualizado)
+})
+
+test('rejeita resposta de atualização com identificador divergente', async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ...usuarioDaApi, id: 2 }),
+  })
+
+  await assert.rejects(
+    atualizarTutor(1, { nome: 'Ryan', email: 'ryan@example.com' }, { fetchImpl }),
+    (erro) => erro instanceof UsuarioServiceError
+      && erro.codigo === CODIGOS_ERRO_USUARIO.RESPOSTA_INVALIDA,
+  )
+})
+
+test('inativa o tutor sem tentar ler corpo na resposta 204', async () => {
+  let tentouLerCorpo = false
+  const fetchImpl = async (url, opcoes) => {
+    assert.equal(url, '/api/usuarios/1')
+    assert.equal(opcoes.method, 'DELETE')
+
+    return {
+      ok: true,
+      status: 204,
+      json: async () => {
+        tentouLerCorpo = true
+        throw new Error('não deveria ler o corpo')
+      },
+    }
+  }
+
+  assert.equal(await inativarTutor(1, { fetchImpl }), undefined)
+  assert.equal(tentouLerCorpo, false)
+})
+
+test('valida o identificador antes de atualizar ou inativar', async () => {
+  await assert.rejects(
+    atualizarTutor(0, {}, {}),
+    (erro) => erro instanceof TypeError,
+  )
+  await assert.rejects(
+    inativarTutor(-1, {}),
+    (erro) => erro instanceof TypeError,
+  )
 })

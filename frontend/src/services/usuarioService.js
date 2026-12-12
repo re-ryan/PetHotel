@@ -33,11 +33,17 @@ export function usuarioValido(usuario) {
   )
 }
 
-async function executarRequisicao(opcoes, fetchImpl) {
+function validarId(id) {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new TypeError('O identificador do tutor deve ser um número inteiro positivo.')
+  }
+}
+
+async function executarRequisicao(url, opcoes, fetchImpl, { possuiResposta = true } = {}) {
   let resposta
 
   try {
-    resposta = await fetchImpl(ENDPOINT_USUARIOS, opcoes)
+    resposta = await fetchImpl(url, opcoes)
   } catch (erro) {
     if (erro?.name === 'AbortError') {
       throw erro
@@ -69,6 +75,10 @@ async function executarRequisicao(opcoes, fetchImpl) {
     )
   }
 
+  if (!possuiResposta) {
+    return undefined
+  }
+
   try {
     return await resposta.json()
   } catch (erro) {
@@ -85,7 +95,7 @@ export async function cadastrarUsuario(usuario, { fetchImpl = globalThis.fetch, 
     throw new TypeError('Uma implementação de fetch é obrigatória.')
   }
 
-  const usuarioCriado = await executarRequisicao({
+  const usuarioCriado = await executarRequisicao(ENDPOINT_USUARIOS, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -103,4 +113,47 @@ export async function cadastrarUsuario(usuario, { fetchImpl = globalThis.fetch, 
   }
 
   return usuarioCriado
+}
+
+export async function atualizarTutor(id, dados, { fetchImpl = globalThis.fetch, signal } = {}) {
+  validarId(id)
+
+  if (typeof fetchImpl !== 'function') {
+    throw new TypeError('Uma implementação de fetch é obrigatória.')
+  }
+
+  const tutorAtualizado = await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
+    method: 'PUT',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ nome: dados.nome, email: dados.email }),
+    signal,
+  }, fetchImpl)
+
+  if (!usuarioValido(tutorAtualizado) || tutorAtualizado.id !== id) {
+    throw new UsuarioServiceError(
+      CODIGOS_ERRO_USUARIO.RESPOSTA_INVALIDA,
+      'A API retornou o tutor atualizado em formato inesperado.',
+    )
+  }
+
+  return tutorAtualizado
+}
+
+export async function inativarTutor(id, { fetchImpl = globalThis.fetch, signal } = {}) {
+  validarId(id)
+
+  if (typeof fetchImpl !== 'function') {
+    throw new TypeError('Uma implementação de fetch é obrigatória.')
+  }
+
+  await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+    },
+    signal,
+  }, fetchImpl, { possuiResposta: false })
 }

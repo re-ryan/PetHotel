@@ -1180,6 +1180,101 @@
   opacity: 0.68;
 }
 
+.account-management {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.account-summary {
+  display: grid;
+  gap: 5px;
+  padding: 18px;
+  border: 1px solid rgba(47, 103, 89, 0.14);
+  border-radius: 14px;
+  background: var(--green-100);
+}
+
+.account-summary span {
+  color: var(--green-700);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.account-summary strong {
+  color: var(--green-950);
+  font-size: 15px;
+}
+
+.account-summary p {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 11px;
+}
+
+.register-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.register-actions > button {
+  flex: 1 1 170px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.register-secondary {
+  border: 1px solid var(--border);
+  color: var(--green-900);
+  background: var(--white);
+}
+
+.register-danger {
+  border: 1px solid rgba(169, 70, 70, 0.3);
+  color: #963f3f;
+  background: #fff8f6;
+}
+
+.register-actions > button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+
+.deactivation-confirm {
+  padding: 16px;
+  border: 1px solid rgba(169, 70, 70, 0.2);
+  border-radius: 14px;
+  background: #f8e3df;
+}
+
+.deactivation-confirm strong {
+  color: #783737;
+  font-size: 12px;
+}
+
+.deactivation-confirm p,
+.account-status {
+  margin: 7px 0 0;
+  color: var(--ink-600);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.account-status {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--cream-100);
+}
+
 .register-message {
   margin: 3px 0 0;
   padding: 10px 12px;

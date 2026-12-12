@@ -11,7 +11,7 @@ const beneficios = [
   {
     simbolo: '⌂',
     titulo: 'Para quem procura',
-    descricao: 'Tutores encontram hotéis, hospedagens domiciliares e pet sitters em um só lugar.',
+    descricao: 'Tutores encontram hotéis, creches e pet sitters em um só lugar.',
   },
   {
     simbolo: '♡',
@@ -262,7 +262,7 @@ function App() {
             <span className="eyebrow">Espaços e serviços</span>
             <h2>Encontre uma opção que combine com o seu pet.</h2>
             <p>
-              Hotéis, creches, hospedagens domiciliares e pet sitters podem
+              Hotéis, creches e pet sitters podem
               apresentar seus serviços para tutores que procuram cuidado e segurança.
             </p>
             <ul className="detail-list">
