@@ -1,0 +1,49 @@
+package br.edu.infnet.pethotel.api.erro;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import br.edu.infnet.pethotel.aplicacao.excecao.EmailJaCadastradoException;
+import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
+
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<ErroResponse> tratarValidacao(MethodArgumentNotValidException exception) {
+		Map<String, String> campos = new LinkedHashMap<>();
+		exception.getBindingResult().getFieldErrors().forEach(erro ->
+				campos.putIfAbsent(erro.getField(), erro.getDefaultMessage()));
+
+		return resposta(
+				HttpStatus.BAD_REQUEST,
+				"Dados inválidos",
+				"Revise os campos informados.",
+				campos);
+	}
+
+	@ExceptionHandler(EmailJaCadastradoException.class)
+	public ResponseEntity<ErroResponse> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
+		return resposta(HttpStatus.CONFLICT, "E-mail já cadastrado", exception.getMessage(), Map.of());
+	}
+
+	@ExceptionHandler(RecursoNaoEncontradoException.class)
+	public ResponseEntity<ErroResponse> tratarRecursoNaoEncontrado(RecursoNaoEncontradoException exception) {
+		return resposta(HttpStatus.NOT_FOUND, "Recurso não encontrado", exception.getMessage(), Map.of());
+	}
+
+	private ResponseEntity<ErroResponse> resposta(
+			HttpStatus status,
+			String erro,
+			String mensagem,
+			Map<String, String> campos) {
+		return ResponseEntity.status(status)
+				.body(new ErroResponse(status.value(), erro, mensagem, campos));
+	}
+}

@@ -13,6 +13,9 @@ frontend/dist/
 # IDEs e sistema operacional
 .idea/
 .vscode/
+.settings/
+.classpath
+.project
 *.iml
 .DS_Store
 Thumbs.db

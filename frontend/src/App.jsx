@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
+import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import { EspecieServiceError, listarEspecies } from './services/especieService.js'
 import { StatusServiceError, consultarStatus } from './services/statusService.js'
 import './App.css'
 
@@ -18,8 +20,8 @@ const beneficios = [
   },
   {
     simbolo: '◎',
-    titulo: 'Conexão durante a estadia',
-    descricao: 'A reserva e os principais cuidados permanecem organizados para as duas partes.',
+    titulo: 'Reserva organizada',
+    descricao: 'Período, animais selecionados e situação da reserva ficam claros para as duas partes.',
   },
 ]
 
@@ -27,7 +29,7 @@ const etapas = [
   {
     numero: '01',
     titulo: 'Prestadores divulgam',
-    descricao: 'Hotéis, anfitriões e pet sitters publicam seus espaços e serviços.',
+    descricao: 'Hotéis, creches e pet sitters publicam seus espaços e serviços.',
   },
   {
     numero: '02',
@@ -41,8 +43,8 @@ const etapas = [
   },
   {
     numero: '04',
-    titulo: 'O cuidado é acompanhado',
-    descricao: 'Durante a hospedagem, tutor e prestador acompanham a estadia.',
+    titulo: 'A reserva é acompanhada',
+    descricao: 'Tutor e prestador acompanham a situação da solicitação até sua finalização.',
   },
 ]
 
@@ -63,9 +65,28 @@ async function obterEstadoConexao(signal) {
   }
 }
 
+async function obterEstadoEspecies(signal) {
+  try {
+    const dados = await listarEspecies({ signal })
+    return { estado: 'pronto', dados }
+  } catch (erro) {
+    if (erro?.name === 'AbortError') {
+      return null
+    }
+
+    const mensagem = erro instanceof EspecieServiceError
+      ? erro.message
+      : 'Não foi possível consultar as espécies.'
+
+    return { estado: 'erro', mensagem }
+  }
+}
+
 function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
+  const [especies, setEspecies] = useState({ estado: 'carregando', dados: [] })
   const [loginAberto, setLoginAberto] = useState(false)
+  const [cadastroAberto, setCadastroAberto] = useState(false)
   const [mensagemLogin, setMensagemLogin] = useState('')
   const botaoLoginRef = useRef(null)
   const campoEmailRef = useRef(null)
@@ -75,6 +96,11 @@ function App() {
     obterEstadoConexao(controller.signal).then((proximoEstado) => {
       if (proximoEstado) {
         setConexao(proximoEstado)
+      }
+    })
+    obterEstadoEspecies(controller.signal).then((proximoEstado) => {
+      if (proximoEstado) {
+        setEspecies(proximoEstado)
       }
     })
 
@@ -88,6 +114,20 @@ function App() {
     if (proximoEstado) {
       setConexao(proximoEstado)
     }
+  }
+
+  const tentarEspeciesNovamente = async () => {
+    setEspecies({ estado: 'carregando', dados: [] })
+    const proximoEstado = await obterEstadoEspecies()
+
+    if (proximoEstado) {
+      setEspecies(proximoEstado)
+    }
+  }
+
+  const abrirCadastro = () => {
+    setLoginAberto(false)
+    setCadastroAberto(true)
   }
 
   useEffect(() => {
@@ -151,22 +191,22 @@ function App() {
           >
             Entrar
           </button>
-          <a className="header-action" href="#como-funciona">Anunciar meu espaço</a>
+          <a className="header-action" href="#parceria">Anunciar meu espaço</a>
         </div>
       </header>
 
       <main>
         <section className="hero" id="inicio">
           <div className="hero-copy">
-            <span className="eyebrow">Hotéis, anfitriões e pet sitters em um só lugar</span>
+            <span className="eyebrow">Hotéis, creches e pet sitters em um só lugar</span>
             <h1>Encontre um lugar onde seu pet se sinta em casa.</h1>
             <p>
-              Conheça espaços e cuidadores, escolha a opção ideal para o seu pet
+              Conheça espaços e serviços, escolha a opção ideal para o seu pet
               e solicite a reserva diretamente ao prestador.
             </p>
             <div className="hero-actions">
               <a className="primary-action" href="#espacos">Encontrar hospedagem</a>
-              <a className="secondary-action" href="#como-funciona">Quero oferecer hospedagem</a>
+              <a className="secondary-action" href="#parceria">Quero oferecer hospedagem</a>
             </div>
             <ul className="trust-list" aria-label="Diferenciais do PetHotel">
               <li><span aria-hidden="true">✓</span> Opções para cães e gatos</li>
@@ -230,6 +270,25 @@ function App() {
               <li>Espécies aceitas, capacidade e disponibilidade</li>
               <li>Solicitação de reserva diretamente ao responsável</li>
             </ul>
+            <div className={`species-panel ${especies.estado}`} aria-live="polite">
+              <strong>Espécies atendidas</strong>
+              {especies.estado === 'carregando' && <p>Consultando a plataforma...</p>}
+              {especies.estado === 'pronto' && (
+                <ul aria-label="Espécies disponíveis">
+                  {especies.dados.map((especie) => (
+                    <li key={especie.id}>{especie.nome}</li>
+                  ))}
+                </ul>
+              )}
+              {especies.estado === 'erro' && (
+                <div className="species-error">
+                  <p>{especies.mensagem}</p>
+                  <button type="button" onClick={tentarEspeciesNovamente}>
+                    Tentar novamente
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
@@ -237,24 +296,40 @@ function App() {
           <div className="feature-media">
             <img
               src={cuidadoPetHotel}
-              alt="Cuidadora oferecendo atenção a um cão em área externa segura"
+              alt="Pet sitter oferecendo atenção a um cão em área externa segura"
               loading="lazy"
             />
           </div>
           <div className="feature-copy">
-            <span className="eyebrow">Depois da reserva</span>
-            <h2>Uma estadia acompanhada com atenção aos detalhes.</h2>
+            <span className="eyebrow">Reserva organizada</span>
+            <h2>As informações importantes acompanham cada solicitação.</h2>
             <p>
-              Após a confirmação pelo prestador, alimentação, recreação, higiene,
-              comportamento e medicamentos podem ser registrados para o tutor.
+              Cada reserva reúne o período, os animais selecionados, o valor total
+              e a situação da solicitação até sua finalização.
             </p>
-            <div className="care-tags" aria-label="Cuidados disponíveis">
-              <span>Alimentação</span>
-              <span>Recreação</span>
-              <span>Higiene</span>
-              <span>Medicação</span>
+            <div className="care-tags" aria-label="Informações da reserva">
+              <span>Período</span>
+              <span>Animais</span>
+              <span>Valor da diária</span>
+              <span>Status</span>
             </div>
           </div>
+        </section>
+
+        <section className="partner-section" id="parceria" aria-labelledby="partner-title">
+          <div className="partner-heading">
+            <span className="eyebrow">Para prestadores</span>
+            <h2 id="partner-title">Uma parceria construída antes do primeiro anúncio.</h2>
+            <p>
+              A equipe conhece o serviço, alinha as condições e formaliza o contrato.
+              Só depois o prestador e seus espaços são cadastrados pela administração.
+            </p>
+          </div>
+          <ol className="partner-steps">
+            <li><span>01</span><strong>Conversa inicial</strong></li>
+            <li><span>02</span><strong>Análise e contrato</strong></li>
+            <li><span>03</span><strong>Cadastro e ativação</strong></li>
+          </ol>
         </section>
 
         <section className="steps-section" id="como-funciona" aria-labelledby="steps-title">
@@ -351,7 +426,7 @@ function App() {
               <div className="login-heading">
                 <span className="eyebrow">Bem-vindo de volta</span>
                 <h2 id="login-title">Entre na sua conta</h2>
-                <p>O acesso é o mesmo para tutores e prestadores.</p>
+                <p>O acesso é único para tutores, prestadores e administração.</p>
               </div>
 
               <form
@@ -399,11 +474,20 @@ function App() {
               </form>
 
               <p className="login-register">
-                Ainda não tem cadastro? <strong>Em breve, você poderá criar sua conta.</strong>
+                Ainda não tem cadastro?{' '}
+                <button type="button" onClick={abrirCadastro}>
+                  Crie sua conta
+                </button>
               </p>
             </div>
           </section>
         </div>
+      )}
+
+      {cadastroAberto && (
+        <CadastroUsuarioDialog
+          onFechar={() => setCadastroAberto(false)}
+        />
       )}
     </div>
   )
