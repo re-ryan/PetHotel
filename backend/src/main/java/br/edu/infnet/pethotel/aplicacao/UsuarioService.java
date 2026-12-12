@@ -41,6 +41,26 @@ public class UsuarioService {
 		return usuarioRepository.save(usuario);
 	}
 
+	@Transactional
+	public void garantirAdministradorInicial(String nome, String email, String senha) {
+		String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+		Usuario usuarioExistente = usuarioRepository.findByEmailIgnoreCase(emailNormalizado).orElse(null);
+		if (usuarioExistente != null) {
+			if (usuarioExistente.getPerfil() != PerfilUsuario.ADMIN || !usuarioExistente.isAtivo()) {
+				throw new IllegalStateException(
+						"O e-mail configurado para a administração já pertence a outra conta ou está inativo.");
+			}
+			return;
+		}
+
+		Usuario administrador = new Usuario(
+				nome.trim(),
+				emailNormalizado,
+				passwordEncoder.encode(senha),
+				PerfilUsuario.ADMIN);
+		usuarioRepository.save(administrador);
+	}
+
 	@Transactional(readOnly = true)
 	public List<Usuario> listarTodos() {
 		return usuarioRepository.findByAtivoTrueOrderByNomeAscIdAsc();

@@ -3,6 +3,11 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import {
+  AutenticacaoServiceError,
+  autenticar,
+  consultarSessao,
+} from './services/autenticacaoService.js'
 import { StatusServiceError, consultarStatus } from './services/statusService.js'
 import './App.css'
 
@@ -43,6 +48,12 @@ const etapas = [
   ['04', 'Acompanhe', 'Tutor e anfitrião acompanham a situação até a finalização.'],
 ]
 
+const ROTULOS_PERFIL = {
+  ADMIN: 'Administração',
+  TUTOR: 'Tutor',
+  ANFITRIAO: 'Anfitrião',
+}
+
 function Icon({ name, size = 20 }) {
   const paths = {
     paw: <><circle cx="7" cy="7" r="2" /><circle cx="12" cy="5" r="2" /><circle cx="17" cy="7" r="2" /><circle cx="19" cy="12" r="2" /><path d="M7.8 13.2c1.2-2.1 2.5-3.2 4.2-3.2s3 1.1 4.2 3.2c1.4 2.5-.2 5.8-3.1 5.8h-2.2c-2.9 0-4.5-3.3-3.1-5.8Z" /></>,
@@ -73,12 +84,30 @@ function App() {
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [mensagemLogin, setMensagemLogin] = useState('')
+  const [enviandoLogin, setEnviandoLogin] = useState(false)
+  const [formularioLogin, setFormularioLogin] = useState({ email: '', senha: '' })
+  const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
   const botaoLoginRef = useRef(null)
   const campoEmailRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
     obterEstadoConexao(controller.signal).then((estado) => estado && setConexao(estado))
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    consultarSessao({ signal: controller.signal })
+      .then((usuario) => setSessao({
+        estado: usuario ? 'autenticada' : 'anonima',
+        usuario,
+      }))
+      .catch((erro) => {
+        if (erro?.name !== 'AbortError') {
+          setSessao({ estado: 'anonima', usuario: null })
+        }
+      })
     return () => controller.abort()
   }, [])
 
@@ -109,6 +138,32 @@ function App() {
     setCadastroAberto(true)
   }
 
+  const abrirLogin = () => {
+    setMensagemLogin('')
+    setLoginAberto(true)
+  }
+
+  const enviarLogin = async (evento) => {
+    evento.preventDefault()
+    setEnviandoLogin(true)
+    setMensagemLogin('')
+
+    try {
+      const usuario = await autenticar(formularioLogin)
+      setSessao({ estado: 'autenticada', usuario })
+      setFormularioLogin({ email: '', senha: '' })
+      setLoginAberto(false)
+    } catch (erro) {
+      setMensagemLogin(
+        erro instanceof AutenticacaoServiceError
+          ? erro.message
+          : 'Não foi possível entrar na plataforma.',
+      )
+    } finally {
+      setEnviandoLogin(false)
+    }
+  }
+
   const rotuloConexao = {
     carregando: 'Verificando conexão com a plataforma',
     online: conexao.dados?.mensagem ?? 'Plataforma conectada',
@@ -130,8 +185,23 @@ function App() {
             <a href="#parceria">Seja um anfitrião</a>
           </nav>
           <div className="header-actions">
-            <button className="login-trigger" type="button" ref={botaoLoginRef} onClick={() => { setMensagemLogin(''); setLoginAberto(true) }}>Entrar</button>
-            <button className="create-account" type="button" onClick={abrirCadastro}>Criar conta</button>
+            {sessao.estado === 'autenticada' ? (
+              <button
+                className="session-trigger"
+                type="button"
+                onClick={() => sessao.usuario.perfil === 'TUTOR' && setCadastroAberto(true)}
+                disabled={sessao.usuario.perfil !== 'TUTOR'}
+                title={sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Sessão autenticada'}
+              >
+                <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
+                <strong>{sessao.usuario.nome}</strong>
+              </button>
+            ) : (
+              <>
+                <button className="login-trigger" type="button" ref={botaoLoginRef} onClick={abrirLogin}>Entrar</button>
+                <button className="create-account" type="button" onClick={abrirCadastro}>Criar conta</button>
+              </>
+            )}
           </div>
         </div>
 
@@ -194,19 +264,31 @@ function App() {
             <div className="login-content">
               <button className="login-close" type="button" aria-label="Fechar tela de login" onClick={() => setLoginAberto(false)}>×</button>
               <div className="login-heading"><span className="eyebrow">Bem-vindo de volta</span><h2 id="login-title">Entre na sua conta</h2><p>O acesso é único para tutores, anfitriões e administração.</p></div>
-              <form className="login-form" onSubmit={(evento) => { evento.preventDefault(); setMensagemLogin('Login demonstrativo nesta etapa do projeto.') }}>
-                <label htmlFor="login-email">E-mail</label><input id="login-email" name="email" type="email" ref={campoEmailRef} autoComplete="email" placeholder="voce@exemplo.com" required />
+              <form className="login-form" onSubmit={enviarLogin}>
+                <label htmlFor="login-email">E-mail</label><input id="login-email" name="email" type="email" ref={campoEmailRef} value={formularioLogin.email} onChange={(evento) => setFormularioLogin((atual) => ({ ...atual, email: evento.target.value }))} autoComplete="email" placeholder="voce@exemplo.com" required />
                 <div className="password-label"><label htmlFor="login-password">Senha</label><span>Use sua senha cadastrada</span></div>
-                <input id="login-password" name="password" type="password" autoComplete="current-password" placeholder="Digite sua senha" minLength="6" required />
-                <label className="remember-login"><input type="checkbox" name="remember" /><span>Manter minha conta conectada</span></label>
-                <button className="login-submit" type="submit">Entrar na plataforma</button>{mensagemLogin && <p className="login-feedback" role="status">{mensagemLogin}</p>}
+                <input id="login-password" name="password" type="password" value={formularioLogin.senha} onChange={(evento) => setFormularioLogin((atual) => ({ ...atual, senha: evento.target.value }))} autoComplete="current-password" placeholder="Digite sua senha" minLength="8" required />
+                <button className="login-submit" type="submit" disabled={enviandoLogin}>{enviandoLogin ? 'Entrando...' : 'Entrar na plataforma'}</button>{mensagemLogin && <p className="login-feedback error" role="alert">{mensagemLogin}</p>}
               </form>
               <p className="login-register">Ainda não tem cadastro? <button type="button" onClick={abrirCadastro}>Crie sua conta</button></p>
             </div>
           </section>
         </div>
       )}
-      {cadastroAberto && <CadastroUsuarioDialog onFechar={() => setCadastroAberto(false)} />}
+      {cadastroAberto && (
+        <CadastroUsuarioDialog
+          tutorInicial={sessao.usuario?.perfil === 'TUTOR' ? sessao.usuario : null}
+          onFechar={() => setCadastroAberto(false)}
+          onAutenticado={(usuario) => setSessao({ estado: 'autenticada', usuario })}
+          onTutorAtualizado={(tutor) => setSessao((atual) => ({
+            ...atual,
+            usuario: { ...atual.usuario, nome: tutor.nome, email: tutor.email },
+          }))}
+          onContaInativada={() => {
+            setSessao({ estado: 'anonima', usuario: null })
+          }}
+        />
+      )}
     </div>
   )
 }

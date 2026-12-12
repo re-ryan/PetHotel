@@ -16,4 +16,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	List<Usuario> findByAtivoTrueOrderByNomeAscIdAsc();
 
 	Optional<Usuario> findByIdAndAtivoTrue(Long id);
+
+	Optional<Usuario> findByEmailIgnoreCaseAndAtivoTrue(String email);
+
+	Optional<Usuario> findByEmailIgnoreCase(String email);
 }

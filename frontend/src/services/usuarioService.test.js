@@ -18,16 +18,31 @@ const usuarioDaApi = {
   criadoEm: '2026-12-10T23:00:00',
 }
 
+function comCsrf(responderRequisicao) {
+  return async (url, opcoes) => {
+    if (url === '/api/autenticacao/csrf') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ token: 'token-seguro', nomeCabecalho: 'X-CSRF-TOKEN' }),
+      }
+    }
+    return responderRequisicao(url, opcoes)
+  }
+}
+
 test('cadastra um usuário sem alterar os dados enviados', async () => {
   const novoUsuario = {
     nome: 'Ryan',
     email: 'ryan@example.com',
     senha: 'senha-segura',
   }
-  const fetchImpl = async (url, opcoes) => {
+  const fetchImpl = comCsrf(async (url, opcoes) => {
     assert.equal(url, '/api/usuarios')
     assert.equal(opcoes.method, 'POST')
     assert.equal(opcoes.headers['Content-Type'], 'application/json')
+    assert.equal(opcoes.headers['X-CSRF-TOKEN'], 'token-seguro')
+    assert.equal(opcoes.credentials, 'same-origin')
     assert.deepEqual(JSON.parse(opcoes.body), novoUsuario)
 
     return {
@@ -35,20 +50,20 @@ test('cadastra um usuário sem alterar os dados enviados', async () => {
       status: 201,
       json: async () => usuarioDaApi,
     }
-  }
+  })
 
   assert.deepEqual(await cadastrarUsuario(novoUsuario, { fetchImpl }), usuarioDaApi)
 })
 
 test('preserva mensagens e campos de validação retornados pela API', async () => {
-  const fetchImpl = async () => ({
+  const fetchImpl = comCsrf(async () => ({
     ok: false,
     status: 400,
     json: async () => ({
       mensagem: 'Revise os campos informados.',
       campos: { email: 'Informe um e-mail válido.' },
     }),
-  })
+  }))
 
   await assert.rejects(
     cadastrarUsuario({}, { fetchImpl }),
@@ -60,9 +75,9 @@ test('preserva mensagens e campos de validação retornados pela API', async () 
 })
 
 test('classifica falhas de conexão', async () => {
-  const fetchImpl = async () => {
+  const fetchImpl = comCsrf(async () => {
     throw new TypeError('fetch failed')
-  }
+  })
 
   await assert.rejects(
     cadastrarUsuario({}, { fetchImpl }),
@@ -72,11 +87,11 @@ test('classifica falhas de conexão', async () => {
 })
 
 test('rejeita respostas fora do contrato de tutor', async () => {
-  const fetchImpl = async () => ({
+  const fetchImpl = comCsrf(async () => ({
     ok: true,
     status: 200,
     json: async () => ({ ...usuarioDaApi, perfil: 'ANFITRIAO' }),
-  })
+  }))
 
   await assert.rejects(
     cadastrarUsuario({}, { fetchImpl }),
@@ -100,7 +115,7 @@ test('atualiza somente nome e e-mail do tutor informado', async () => {
     nome: dados.nome,
     email: dados.email,
   }
-  const fetchImpl = async (url, opcoes) => {
+  const fetchImpl = comCsrf(async (url, opcoes) => {
     assert.equal(url, '/api/usuarios/1')
     assert.equal(opcoes.method, 'PUT')
     assert.deepEqual(JSON.parse(opcoes.body), {
@@ -113,17 +128,17 @@ test('atualiza somente nome e e-mail do tutor informado', async () => {
       status: 200,
       json: async () => tutorAtualizado,
     }
-  }
+  })
 
   assert.deepEqual(await atualizarTutor(1, dados, { fetchImpl }), tutorAtualizado)
 })
 
 test('rejeita resposta de atualização com identificador divergente', async () => {
-  const fetchImpl = async () => ({
+  const fetchImpl = comCsrf(async () => ({
     ok: true,
     status: 200,
     json: async () => ({ ...usuarioDaApi, id: 2 }),
-  })
+  }))
 
   await assert.rejects(
     atualizarTutor(1, { nome: 'Ryan', email: 'ryan@example.com' }, { fetchImpl }),
@@ -134,7 +149,7 @@ test('rejeita resposta de atualização com identificador divergente', async () 
 
 test('inativa o tutor sem tentar ler corpo na resposta 204', async () => {
   let tentouLerCorpo = false
-  const fetchImpl = async (url, opcoes) => {
+  const fetchImpl = comCsrf(async (url, opcoes) => {
     assert.equal(url, '/api/usuarios/1')
     assert.equal(opcoes.method, 'DELETE')
 
@@ -146,7 +161,7 @@ test('inativa o tutor sem tentar ler corpo na resposta 204', async () => {
         throw new Error('não deveria ler o corpo')
       },
     }
-  }
+  })
 
   assert.equal(await inativarTutor(1, { fetchImpl }), undefined)
   assert.equal(tentouLerCorpo, false)

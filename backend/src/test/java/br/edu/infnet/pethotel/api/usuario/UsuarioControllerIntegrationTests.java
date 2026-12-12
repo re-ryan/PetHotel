@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +24,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+
+import br.edu.infnet.pethotel.modelo.PerfilUsuario;
+import br.edu.infnet.pethotel.seguranca.UsuarioAutenticado;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +42,7 @@ class UsuarioControllerIntegrationTests {
 	@Test
 	void deveCadastrarTutorComSenhaProtegida() throws Exception {
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido("Ryan", "RYAN@EXAMPLE.COM")))
 				.andExpect(status().isCreated())
@@ -60,6 +66,7 @@ class UsuarioControllerIntegrationTests {
 	@Test
 	void deveConsultarUsuarioPeloEnderecoInformadoNoCadastro() throws Exception {
 		MvcResult cadastro = mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido("Ryan", "ryan@example.com")))
 				.andExpect(status().isCreated())
@@ -67,8 +74,9 @@ class UsuarioControllerIntegrationTests {
 
 		String localizacao = cadastro.getResponse().getHeader("Location");
 		assertNotNull(localizacao);
+		Long id = Long.valueOf(localizacao.substring(localizacao.lastIndexOf('/') + 1));
 
-		mockMvc.perform(get(localizacao))
+		mockMvc.perform(get(localizacao).with(user(tutor(id, "ryan@example.com"))))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.nome").value("Ryan"))
 				.andExpect(jsonPath("$.email").value("ryan@example.com"))
@@ -80,16 +88,18 @@ class UsuarioControllerIntegrationTests {
 	@Test
 	void deveListarUsuariosSemExporSenha() throws Exception {
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido("Ryan", "ryan@example.com")))
 				.andExpect(status().isCreated());
 
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido("Ana", "ana@example.com")))
 				.andExpect(status().isCreated());
 
-		mockMvc.perform(get("/api/usuarios"))
+		mockMvc.perform(get("/api/usuarios").with(user(administrador())))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].nome").value("Ana"))
@@ -100,7 +110,8 @@ class UsuarioControllerIntegrationTests {
 
 	@Test
 	void deveRetornarNaoEncontradoParaUsuarioInexistente() throws Exception {
-		mockMvc.perform(get("/api/usuarios/999999"))
+		mockMvc.perform(get("/api/usuarios/999999")
+				.with(user(tutor(999999L, "ryan@example.com"))))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.erro").value("Recurso não encontrado"))
 				.andExpect(jsonPath("$.mensagem")
@@ -110,6 +121,7 @@ class UsuarioControllerIntegrationTests {
 	@Test
 	void deveRejeitarDadosInvalidos() throws Exception {
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
@@ -130,11 +142,13 @@ class UsuarioControllerIntegrationTests {
 		String usuario = usuarioValido("Ryan", "ryan@example.com");
 
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuario))
 				.andExpect(status().isCreated());
 
 		mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido("Outro Ryan", "RYAN@EXAMPLE.COM")))
 				.andExpect(status().isConflict())
@@ -150,6 +164,8 @@ class UsuarioControllerIntegrationTests {
 				id);
 
 		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com")))
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
@@ -181,6 +197,8 @@ class UsuarioControllerIntegrationTests {
 		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
 
 		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com")))
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
@@ -199,6 +217,8 @@ class UsuarioControllerIntegrationTests {
 		cadastrarTutorERetornarId("Ana", "ana@example.com");
 
 		mockMvc.perform(put("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com")))
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(atualizacaoValida("Ryan", "ANA@EXAMPLE.COM")))
 				.andExpect(status().isConflict())
@@ -208,6 +228,8 @@ class UsuarioControllerIntegrationTests {
 	@Test
 	void deveRetornarNaoEncontradoAoAtualizarTutorInexistente() throws Exception {
 		mockMvc.perform(put("/api/usuarios/999999")
+				.with(user(tutor(999999L, "ryan@example.com")))
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(atualizacaoValida("Ryan", "ryan@example.com")))
 				.andExpect(status().isNotFound())
@@ -219,16 +241,21 @@ class UsuarioControllerIntegrationTests {
 	void deveInativarTutorSemRemoverSeuRegistro() throws Exception {
 		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
 
-		mockMvc.perform(delete("/api/usuarios/{id}", id))
+		mockMvc.perform(delete("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com")))
+				.with(csrf()))
 				.andExpect(status().isNoContent());
 
-		mockMvc.perform(delete("/api/usuarios/{id}", id))
+		mockMvc.perform(delete("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com")))
+				.with(csrf()))
 				.andExpect(status().isNoContent());
 
-		mockMvc.perform(get("/api/usuarios/{id}", id))
+		mockMvc.perform(get("/api/usuarios/{id}", id)
+				.with(user(tutor(id, "ryan@example.com"))))
 				.andExpect(status().isNotFound());
 
-		mockMvc.perform(get("/api/usuarios"))
+		mockMvc.perform(get("/api/usuarios").with(user(administrador())))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));
 
@@ -241,7 +268,9 @@ class UsuarioControllerIntegrationTests {
 
 	@Test
 	void deveRetornarNaoEncontradoAoInativarTutorInexistente() throws Exception {
-		mockMvc.perform(delete("/api/usuarios/999999"))
+		mockMvc.perform(delete("/api/usuarios/999999")
+				.with(user(tutor(999999L, "ryan@example.com")))
+				.with(csrf()))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.mensagem")
 						.value("Não foi possível encontrar o tutor com id 999999."));
@@ -249,6 +278,7 @@ class UsuarioControllerIntegrationTests {
 
 	private Long cadastrarTutorERetornarId(String nome, String email) throws Exception {
 		MvcResult cadastro = mockMvc.perform(post("/api/usuarios")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(usuarioValido(nome, email)))
 				.andExpect(status().isCreated())
@@ -257,6 +287,14 @@ class UsuarioControllerIntegrationTests {
 		String localizacao = cadastro.getResponse().getHeader("Location");
 		assertNotNull(localizacao);
 		return Long.valueOf(localizacao.substring(localizacao.lastIndexOf('/') + 1));
+	}
+
+	private UsuarioAutenticado tutor(Long id, String email) {
+		return new UsuarioAutenticado(id, "Tutor", email, "senha-hash", PerfilUsuario.TUTOR);
+	}
+
+	private UsuarioAutenticado administrador() {
+		return new UsuarioAutenticado(999999L, "Administrador", "admin@pethotel.com", "senha-hash", PerfilUsuario.ADMIN);
 	}
 
 	private String atualizacaoValida(String nome, String email) {

@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +17,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.edu.infnet.pethotel.aplicacao.UsuarioService;
 import br.edu.infnet.pethotel.modelo.Usuario;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 @RestController
@@ -29,6 +32,7 @@ public class UsuarioController {
 	}
 
 	@GetMapping
+	@PreAuthorize("hasRole('ADMIN')")
 	public List<UsuarioResponse> listar() {
 		return usuarioService.listarTodos()
 				.stream()
@@ -37,6 +41,7 @@ public class UsuarioController {
 	}
 
 	@GetMapping("/{id}")
+	@PreAuthorize("@permissaoUsuario.podeConsultar(#id, authentication)")
 	public UsuarioResponse buscarPorId(@PathVariable Long id) {
 		return UsuarioResponse.de(usuarioService.buscarPorId(id));
 	}
@@ -56,6 +61,7 @@ public class UsuarioController {
 	}
 
 	@PutMapping("/{id}")
+	@PreAuthorize("@permissaoUsuario.podeAlterar(#id, authentication)")
 	public UsuarioResponse atualizar(
 			@PathVariable Long id,
 			@Valid @RequestBody AtualizarTutorRequest request) {
@@ -64,8 +70,13 @@ public class UsuarioController {
 	}
 
 	@DeleteMapping("/{id}")
-	public ResponseEntity<Void> inativar(@PathVariable Long id) {
+	@PreAuthorize("@permissaoUsuario.podeAlterar(#id, authentication)")
+	public ResponseEntity<Void> inativar(@PathVariable Long id, HttpServletRequest request) {
 		usuarioService.inativarTutor(id);
+		HttpSession sessao = request.getSession(false);
+		if (sessao != null) {
+			sessao.invalidate();
+		}
 		return ResponseEntity.noContent().build();
 	}
 }

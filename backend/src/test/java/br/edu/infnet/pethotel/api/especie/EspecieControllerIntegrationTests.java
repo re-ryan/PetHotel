@@ -3,6 +3,7 @@ package br.edu.infnet.pethotel.api.especie;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +20,7 @@ class EspecieControllerIntegrationTests {
 
 	@Test
 	void deveListarEspeciesAtivasEmOrdemAlfabetica() throws Exception {
-		mockMvc.perform(get("/api/especies"))
+		mockMvc.perform(get("/api/especies").with(user("tutor").roles("TUTOR")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(2))
 				.andExpect(jsonPath("$[0].id").isNumber())
@@ -31,7 +32,7 @@ class EspecieControllerIntegrationTests {
 
 	@Test
 	void deveConsultarEspeciePorId() throws Exception {
-		mockMvc.perform(get("/api/especies/1"))
+		mockMvc.perform(get("/api/especies/1").with(user("tutor").roles("TUTOR")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(1))
 				.andExpect(jsonPath("$.nome").value("Cão"))
@@ -40,7 +41,7 @@ class EspecieControllerIntegrationTests {
 
 	@Test
 	void deveRetornarNaoEncontradoParaEspecieInexistente() throws Exception {
-		mockMvc.perform(get("/api/especies/999999"))
+		mockMvc.perform(get("/api/especies/999999").with(user("tutor").roles("TUTOR")))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.erro").value("Recurso não encontrado"))
 				.andExpect(jsonPath("$.mensagem")

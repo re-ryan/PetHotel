@@ -1,3 +1,5 @@
+import { AutenticacaoServiceError, obterTokenCsrf } from './autenticacaoService.js'
+
 const ENDPOINT_USUARIOS = '/api/usuarios'
 
 export const CODIGOS_ERRO_USUARIO = Object.freeze({
@@ -36,6 +38,21 @@ export function usuarioValido(usuario) {
 function validarId(id) {
   if (!Number.isInteger(id) || id <= 0) {
     throw new TypeError('O identificador do tutor deve ser um número inteiro positivo.')
+  }
+}
+
+async function prepararTokenCsrf(fetchImpl, signal) {
+  try {
+    return await obterTokenCsrf({ fetchImpl, signal })
+  } catch (erro) {
+    if (erro?.name === 'AbortError') throw erro
+    if (erro instanceof AutenticacaoServiceError) {
+      throw new UsuarioServiceError(erro.codigo, erro.message, {
+        statusHttp: erro.statusHttp,
+        causa: erro,
+      })
+    }
+    throw erro
   }
 }
 
@@ -95,12 +112,15 @@ export async function cadastrarUsuario(usuario, { fetchImpl = globalThis.fetch, 
     throw new TypeError('Uma implementação de fetch é obrigatória.')
   }
 
+  const csrf = await prepararTokenCsrf(fetchImpl, signal)
   const usuarioCriado = await executarRequisicao(ENDPOINT_USUARIOS, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      [csrf.nomeCabecalho]: csrf.token,
     },
+    credentials: 'same-origin',
     body: JSON.stringify(usuario),
     signal,
   }, fetchImpl)
@@ -122,12 +142,15 @@ export async function atualizarTutor(id, dados, { fetchImpl = globalThis.fetch, 
     throw new TypeError('Uma implementação de fetch é obrigatória.')
   }
 
+  const csrf = await prepararTokenCsrf(fetchImpl, signal)
   const tutorAtualizado = await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
     method: 'PUT',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      [csrf.nomeCabecalho]: csrf.token,
     },
+    credentials: 'same-origin',
     body: JSON.stringify({ nome: dados.nome, email: dados.email }),
     signal,
   }, fetchImpl)
@@ -149,11 +172,14 @@ export async function inativarTutor(id, { fetchImpl = globalThis.fetch, signal }
     throw new TypeError('Uma implementação de fetch é obrigatória.')
   }
 
+  const csrf = await prepararTokenCsrf(fetchImpl, signal)
   await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
     method: 'DELETE',
     headers: {
       Accept: 'application/json',
+      [csrf.nomeCabecalho]: csrf.token,
     },
+    credentials: 'same-origin',
     signal,
   }, fetchImpl, { possuiResposta: false })
 }

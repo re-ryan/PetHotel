@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import cuidadoPetHotel from '../assets/cuidado-pethotel.png'
+import { autenticar } from '../services/autenticacaoService.js'
 import {
   UsuarioServiceError,
   atualizarTutor,
@@ -13,13 +14,22 @@ const FORMULARIO_INICIAL = {
   senha: '',
 }
 
-function CadastroUsuarioDialog({ onFechar }) {
+function CadastroUsuarioDialog({
+  onFechar,
+  onAutenticado,
+  onTutorAtualizado,
+  onContaInativada,
+  tutorInicial = null,
+}) {
   const [formulario, setFormulario] = useState(FORMULARIO_INICIAL)
   const [enviando, setEnviando] = useState(false)
   const [erroCadastro, setErroCadastro] = useState('')
   const [errosCampos, setErrosCampos] = useState({})
   const [mensagemSucesso, setMensagemSucesso] = useState('')
-  const [tutorGerenciado, setTutorGerenciado] = useState(null)
+  const [tutorGerenciado, setTutorGerenciado] = useState(
+    tutorInicial ? { ...tutorInicial, ativo: true } : null,
+  )
+  const [podeGerenciar, setPodeGerenciar] = useState(Boolean(tutorInicial))
   const [editando, setEditando] = useState(false)
   const [confirmandoInativacao, setConfirmandoInativacao] = useState(false)
   const campoNomeRef = useRef(null)
@@ -59,10 +69,21 @@ function CadastroUsuarioDialog({ onFechar }) {
     setMensagemSucesso('')
 
     try {
+      const senhaInformada = formulario.senha
       const tutorCriado = await cadastrarUsuario(formulario)
       setTutorGerenciado(tutorCriado)
-      setMensagemSucesso(`${tutorCriado.nome}, sua conta foi criada com sucesso.`)
       setFormulario({ nome: tutorCriado.nome, email: tutorCriado.email, senha: '' })
+
+      try {
+        const sessao = await autenticar({ email: tutorCriado.email, senha: senhaInformada })
+        setPodeGerenciar(true)
+        setMensagemSucesso(`${tutorCriado.nome}, sua conta foi criada e a sessão foi iniciada.`)
+        onAutenticado?.(sessao)
+      } catch {
+        setPodeGerenciar(false)
+        setMensagemSucesso(`${tutorCriado.nome}, sua conta foi criada com sucesso.`)
+        setErroCadastro('Entre com seu e-mail e sua senha para gerenciar a conta.')
+      }
     } catch (erro) {
       if (erro instanceof UsuarioServiceError) {
         setErroCadastro(erro.message)
@@ -104,6 +125,7 @@ function CadastroUsuarioDialog({ onFechar }) {
       setFormulario({ nome: tutorAtualizado.nome, email: tutorAtualizado.email, senha: '' })
       setEditando(false)
       setMensagemSucesso('Seus dados foram atualizados com sucesso.')
+      onTutorAtualizado?.(tutorAtualizado)
     } catch (erro) {
       if (erro instanceof UsuarioServiceError) {
         setErroCadastro(erro.message)
@@ -126,6 +148,7 @@ function CadastroUsuarioDialog({ onFechar }) {
       setTutorGerenciado((atual) => ({ ...atual, ativo: false }))
       setConfirmandoInativacao(false)
       setMensagemSucesso('Sua conta foi desativada e não aparece mais entre os usuários ativos.')
+      onContaInativada?.()
     } catch (erro) {
       if (erro instanceof UsuarioServiceError) {
         setErroCadastro(erro.message)
@@ -288,7 +311,11 @@ function CadastroUsuarioDialog({ onFechar }) {
                 </form>
               )}
 
-              {!editando && tutorGerenciado.ativo && !confirmandoInativacao && (
+              {!podeGerenciar && tutorGerenciado.ativo && (
+                <p className="account-status">Feche esta janela e entre na plataforma para gerenciar seus dados.</p>
+              )}
+
+              {podeGerenciar && !editando && tutorGerenciado.ativo && !confirmandoInativacao && (
                 <div className="register-actions">
                   <button className="register-submit" type="button" onClick={iniciarEdicao}>
                     Editar meus dados
@@ -307,7 +334,7 @@ function CadastroUsuarioDialog({ onFechar }) {
                 </div>
               )}
 
-              {confirmandoInativacao && tutorGerenciado.ativo && (
+              {podeGerenciar && confirmandoInativacao && tutorGerenciado.ativo && (
                 <div className="deactivation-confirm" role="alert">
                   <strong>Deseja realmente desativar sua conta?</strong>
                   <p>Ela deixará de aparecer nas consultas ativas, mas o registro será preservado.</p>
