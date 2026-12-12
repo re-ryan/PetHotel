@@ -162,7 +162,7 @@ function CadastroUsuarioDialog({ onFechar }) {
           <img src={cuidadoPetHotel} alt="Pet sitter recebendo um cão em um espaço acolhedor" />
           <div className="register-visual-shade" />
           <div className="register-visual-content">
-            <span className="login-brand-mark" aria-hidden="true">P</span>
+            <span className="login-brand-mark" aria-hidden="true">🐾</span>
             <div>
               <span className="eyebrow">Para tutores</span>
               <h2>Encontre cuidado para quem faz parte da família.</h2>
