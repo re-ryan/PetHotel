@@ -3,7 +3,6 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
-import { EspecieServiceError, listarEspecies } from './services/especieService.js'
 import { StatusServiceError, consultarStatus } from './services/statusService.js'
 import './App.css'
 
@@ -69,20 +68,8 @@ async function obterEstadoConexao(signal) {
   }
 }
 
-async function obterEstadoEspecies(signal) {
-  try {
-    const dados = await listarEspecies({ signal })
-    return { estado: 'pronto', dados }
-  } catch (erro) {
-    if (erro?.name === 'AbortError') return null
-    const mensagem = erro instanceof EspecieServiceError ? erro.message : 'Não foi possível consultar as espécies.'
-    return { estado: 'erro', mensagem }
-  }
-}
-
 function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
-  const [especies, setEspecies] = useState({ estado: 'carregando', dados: [] })
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [mensagemLogin, setMensagemLogin] = useState('')
@@ -92,7 +79,6 @@ function App() {
   useEffect(() => {
     const controller = new AbortController()
     obterEstadoConexao(controller.signal).then((estado) => estado && setConexao(estado))
-    obterEstadoEspecies(controller.signal).then((estado) => estado && setEspecies(estado))
     return () => controller.abort()
   }, [])
 
@@ -116,12 +102,6 @@ function App() {
     setConexao({ estado: 'carregando' })
     const estado = await obterEstadoConexao()
     if (estado) setConexao(estado)
-  }
-
-  const tentarEspeciesNovamente = async () => {
-    setEspecies({ estado: 'carregando', dados: [] })
-    const estado = await obterEstadoEspecies()
-    if (estado) setEspecies(estado)
   }
 
   const abrirCadastro = () => {
@@ -160,17 +140,8 @@ function App() {
       <main id="inicio">
         <section className="modalities-section" id="modalidades" aria-labelledby="modalities-title">
           <div className="modalities-heading">
-            <div>
-              <span className="eyebrow">Hotel, creche e pet sitter</span>
-              <h1 id="modalities-title">Aqui seu pet se sente em casa</h1>
-              <p>Conheça as modalidades oferecidas pelos anfitriões parceiros do PetHotel.</p>
-            </div>
-            <div className={`species-summary ${especies.estado}`} aria-live="polite">
-              <span>Espécies atendidas</span>
-              {especies.estado === 'carregando' && <strong>Consultando...</strong>}
-              {especies.estado === 'pronto' && <ul aria-label="Espécies disponíveis">{especies.dados.map((especie) => <li key={especie.id}>{especie.nome}</li>)}</ul>}
-              {especies.estado === 'erro' && <button type="button" onClick={tentarEspeciesNovamente}>Tentar novamente</button>}
-            </div>
+            <h1 id="modalities-title">Aqui seu pet se sente em casa</h1>
+            <p>Conheça as modalidades oferecidas pelos anfitriões parceiros do PetHotel.</p>
           </div>
 
           <div className="service-grid">
