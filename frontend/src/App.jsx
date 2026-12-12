@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
@@ -16,7 +16,6 @@ const servicos = [
     imagem: heroPetHotel,
     imagemAlt: 'Cão e gato descansando juntos em um ambiente acolhedor',
     detalhes: ['Pernoite', 'Diária por animal'],
-    icone: 'home',
   },
   {
     tipo: 'CRECHE',
@@ -26,7 +25,6 @@ const servicos = [
     imagem: acomodacaoGatos,
     imagemAlt: 'Gato descansando em uma acomodação clara e confortável',
     detalhes: ['Período diurno', 'Capacidade controlada'],
-    icone: 'sun',
   },
   {
     tipo: 'PET_SITTING',
@@ -36,7 +34,6 @@ const servicos = [
     imagem: cuidadoPetHotel,
     imagemAlt: 'Pet sitter oferecendo atenção a um cão em uma área externa segura',
     detalhes: ['Cuidado individual', 'Anfitrião contratado'],
-    icone: 'heart',
   },
 ]
 
@@ -50,13 +47,7 @@ const etapas = [
 function Icon({ name, size = 20 }) {
   const paths = {
     paw: <><circle cx="7" cy="7" r="2" /><circle cx="12" cy="5" r="2" /><circle cx="17" cy="7" r="2" /><circle cx="19" cy="12" r="2" /><path d="M7.8 13.2c1.2-2.1 2.5-3.2 4.2-3.2s3 1.1 4.2 3.2c1.4 2.5-.2 5.8-3.1 5.8h-2.2c-2.9 0-4.5-3.3-3.1-5.8Z" /></>,
-    search: <><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></>,
-    grid: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>,
-    home: <><path d="m4 11 8-7 8 7" /><path d="M6.5 10v10h11V10M10 20v-6h4v6" /></>,
-    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
-    heart: <path d="M20.8 5.8c-2.2-2.3-5.8-1.9-7.7.5L12 7.7l-1.1-1.4c-1.9-2.4-5.5-2.8-7.7-.5-2 2.1-1.9 5.5.1 7.5L12 22l8.7-8.7c2-2 2.1-5.4.1-7.5Z" />,
     shield: <><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></>,
-    map: <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z" /><path d="M9 3v15M15 6v15" /></>,
     arrow: <><path d="M5 12h14" /><path d="m14 7 5 5-5 5" /></>,
   }
 
@@ -95,11 +86,6 @@ function App() {
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [mensagemLogin, setMensagemLogin] = useState('')
-  const [localBusca, setLocalBusca] = useState('')
-  const [servicoBusca, setServicoBusca] = useState('TODOS')
-  const [especieBusca, setEspecieBusca] = useState('TODAS')
-  const [servicoSelecionado, setServicoSelecionado] = useState('TODOS')
-  const [mensagemBusca, setMensagemBusca] = useState('')
   const botaoLoginRef = useRef(null)
   const campoEmailRef = useRef(null)
 
@@ -126,11 +112,6 @@ function App() {
     }
   }, [loginAberto])
 
-  const servicosVisiveis = useMemo(() => {
-    if (servicoSelecionado === 'TODOS') return servicos
-    return servicos.filter((servico) => servico.tipo === servicoSelecionado)
-  }, [servicoSelecionado])
-
   const tentarNovamente = async () => {
     setConexao({ estado: 'carregando' })
     const estado = await obterEstadoConexao()
@@ -148,21 +129,6 @@ function App() {
     setCadastroAberto(true)
   }
 
-  const selecionarServico = (tipo) => {
-    setServicoSelecionado(tipo)
-    setServicoBusca(tipo)
-    setMensagemBusca('')
-  }
-
-  const buscar = (evento) => {
-    evento.preventDefault()
-    setServicoSelecionado(servicoBusca)
-    const servico = servicoBusca === 'TODOS' ? 'todas as modalidades' : servicos.find((item) => item.tipo === servicoBusca)?.rotulo.toLowerCase()
-    const local = localBusca.trim() ? ` em ${localBusca.trim()}` : ''
-    const especie = especieBusca === 'TODAS' ? '' : ` para ${especies.dados.find((item) => String(item.id) === especieBusca)?.nome ?? 'seu pet'}`
-    setMensagemBusca(`Exibindo ${servico}${local}${especie}.`)
-  }
-
   const rotuloConexao = {
     carregando: 'Verificando conexão com a plataforma',
     online: conexao.dados?.mensagem ?? 'Plataforma conectada',
@@ -178,9 +144,10 @@ function App() {
             <strong>Pet<span>Hotel</span></strong>
           </a>
           <nav className="main-nav" aria-label="Navegação principal">
-            <a className="active" href="#explorar">Explorar</a>
-            <a href="#parceria">Seja um anfitrião</a>
+            <a className="active" href="#inicio">Início</a>
+            <a href="#modalidades">Modalidades</a>
             <a href="#como-funciona">Como funciona</a>
+            <a href="#parceria">Seja um anfitrião</a>
           </nav>
           <div className="header-actions">
             <button className="login-trigger" type="button" ref={botaoLoginRef} onClick={() => { setMensagemLogin(''); setLoginAberto(true) }}>Entrar</button>
@@ -188,92 +155,41 @@ function App() {
           </div>
         </div>
 
-        <form className="search-bar" onSubmit={buscar} aria-label="Explorar serviços">
-          <label className="search-field">
-            <span>Onde</span>
-            <input value={localBusca} onChange={(evento) => setLocalBusca(evento.target.value)} placeholder="Cidade ou estado" />
-          </label>
-          <label className="search-field">
-            <span>Serviço</span>
-            <select value={servicoBusca} onChange={(evento) => setServicoBusca(evento.target.value)}>
-              <option value="TODOS">Qualquer serviço</option>
-              {servicos.map((servico) => <option key={servico.tipo} value={servico.tipo}>{servico.rotulo}</option>)}
-            </select>
-          </label>
-          <label className="search-field">
-            <span>Seu pet</span>
-            <select value={especieBusca} onChange={(evento) => setEspecieBusca(evento.target.value)} disabled={especies.estado !== 'pronto'}>
-              <option value="TODAS">{especies.estado === 'carregando' ? 'Consultando espécies...' : 'Todos os pets'}</option>
-              {especies.dados.map((especie) => <option key={especie.id} value={especie.id}>{especie.nome}</option>)}
-            </select>
-          </label>
-          <button className="search-submit" type="submit"><Icon name="search" size={17} /> Buscar</button>
-        </form>
-
-        <div className="category-strip">
-          <div className="category-bar" aria-label="Tipos de serviço">
-            <button className={servicoSelecionado === 'TODOS' ? 'active' : ''} type="button" onClick={() => selecionarServico('TODOS')}><span><Icon name="grid" /></span>Todos</button>
-            {servicos.map((servico) => (
-              <button className={servicoSelecionado === servico.tipo ? 'active' : ''} type="button" key={servico.tipo} onClick={() => selecionarServico(servico.tipo)}>
-                <span><Icon name={servico.icone} /></span>{servico.rotulo}
-              </button>
-            ))}
-          </div>
-        </div>
       </header>
 
       <main id="inicio">
-        <section className="explore-layout" id="explorar">
-          <div className="listings-column">
-            <div className="results-heading">
-              <h1>{servicosVisiveis.length} {servicosVisiveis.length === 1 ? 'modalidade disponível' : 'modalidades disponíveis'}</h1>
-              {mensagemBusca && <p className="search-message" role="status">{mensagemBusca}</p>}
+        <section className="modalities-section" id="modalidades" aria-labelledby="modalities-title">
+          <div className="modalities-heading">
+            <div>
+              <span className="eyebrow">Hotel, creche e pet sitter</span>
+              <h1 id="modalities-title">Aqui seu pet se sente em casa</h1>
+              <p>Conheça as modalidades oferecidas pelos anfitriões parceiros do PetHotel.</p>
             </div>
-
-            <div className="service-grid">
-              {servicosVisiveis.map((servico) => (
-                <article className="service-card" key={servico.tipo}>
-                  <div className="card-media">
-                    <img src={servico.imagem} alt={servico.imagemAlt} />
-                    <span className="card-badge"><Icon name="shield" size={14} /> Modalidade</span>
-                    <span className="card-service">{servico.rotulo}</span>
-                  </div>
-                  <div className="card-content">
-                    <h2>{servico.titulo}</h2>
-                    <p>{servico.descricao}</p>
-                    <ul>{servico.detalhes.map((detalhe) => <li key={detalhe}>{detalhe}</li>)}</ul>
-                    <a href="#como-funciona">Como funciona <Icon name="arrow" size={15} /></a>
-                  </div>
-                </article>
-              ))}
+            <div className={`species-summary ${especies.estado}`} aria-live="polite">
+              <span>Espécies atendidas</span>
+              {especies.estado === 'carregando' && <strong>Consultando...</strong>}
+              {especies.estado === 'pronto' && <ul aria-label="Espécies disponíveis">{especies.dados.map((especie) => <li key={especie.id}>{especie.nome}</li>)}</ul>}
+              {especies.estado === 'erro' && <button type="button" onClick={tentarEspeciesNovamente}>Tentar novamente</button>}
             </div>
           </div>
 
-          <aside className="map-section" aria-label="Área reservada para anúncios por região">
-            <div className="map-canvas">
-              <svg className="map-art" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <rect width="800" height="900" fill="#F2EFE9" />
-                <path d="M40 80Q180 50 240 160T170 310Q60 300 40 190Z" fill="#DCEAD9" />
-                <path d="M520 460Q680 430 740 560T630 710Q500 670 520 460Z" fill="#DCEAD9" />
-                <circle cx="380" cy="210" r="55" fill="#DCEAD9" />
-                <path d="M-30 620C180 590 290 720 480 740C640 755 740 820 840 860V930H-30Z" fill="#CFE2EC" />
-                <path d="M650-20C630 140 710 240 830 310V-20Z" fill="#CFE2EC" />
-                <g stroke="#FFF" strokeWidth="7" fill="none" strokeLinecap="round"><path d="M0 140 800 190M0 340 800 310M0 490 800 530M160 0 190 900M350 0 320 900M560 0 590 900M180 150 570 515" /></g>
-                <g stroke="#FFF" strokeWidth="13" fill="none" strokeLinecap="round"><path d="M-20 250Q380 270 820 220M440-20Q420 420 470 920M80 650Q410 560 790 640" /></g>
-              </svg>
-              <div className="map-label"><span /> Área de exploração</div>
-              <div className="map-message">
-                <span className="map-message-icon"><Icon name="map" size={24} /></span>
-                <div><strong>Anúncios por região</strong><p>Os espaços disponíveis aparecerão aqui quando forem publicados.</p></div>
-              </div>
-              <div className={`species-card ${especies.estado}`} aria-live="polite">
-                <span>Espécies na plataforma</span>
-                {especies.estado === 'carregando' && <strong>Consultando...</strong>}
-                {especies.estado === 'pronto' && <ul aria-label="Espécies disponíveis">{especies.dados.map((especie) => <li key={especie.id}>{especie.nome}</li>)}</ul>}
-                {especies.estado === 'erro' && <button type="button" onClick={tentarEspeciesNovamente}>Tentar novamente</button>}
-              </div>
-            </div>
-          </aside>
+          <div className="service-grid">
+            {servicos.map((servico) => (
+              <article className="service-card" key={servico.tipo}>
+                <div className="card-media">
+                  <img src={servico.imagem} alt={servico.imagemAlt} />
+                  <span className="card-badge"><Icon name="shield" size={14} /> Modalidade</span>
+                  <span className="card-service">{servico.rotulo}</span>
+                </div>
+                <div className="card-content">
+                  <h2>{servico.titulo}</h2>
+                  <p>{servico.descricao}</p>
+                  <ul>{servico.detalhes.map((detalhe) => <li key={detalhe}>{detalhe}</li>)}</ul>
+                  <a href="#como-funciona">Como funciona <Icon name="arrow" size={15} /></a>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
 
         <section className="steps-section" id="como-funciona" aria-labelledby="steps-title">
