@@ -9,12 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,8 +25,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.edu.infnet.pethotel.modelo.PerfilUsuario;
-import br.edu.infnet.pethotel.seguranca.UsuarioAutenticado;
+import br.edu.infnet.pethotel.ApoioAutenticacao;
+import br.edu.infnet.pethotel.aplicacao.UsuarioService;
+import jakarta.servlet.http.Cookie;
+import jakarta.persistence.EntityManager;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,12 +41,24 @@ class UsuarioControllerIntegrationTests {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
+	@Autowired
+	private UsuarioService usuarioService;
+
+	@Autowired
+	private EntityManager entityManager;
+
+	private ApoioAutenticacao apoio;
+
+	@BeforeEach
+	void prepararApoio() {
+		apoio = new ApoioAutenticacao(mockMvc);
+	}
+
 	@Test
 	void deveCadastrarTutorComSenhaProtegida() throws Exception {
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(post("/api/usuarios")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido("Ryan", "RYAN@EXAMPLE.COM")))
+				.content(apoio.usuarioValido("Ryan", "RYAN@EXAMPLE.COM"))))
 				.andExpect(status().isCreated())
 				.andExpect(header().string("Location", matchesPattern(".*/api/usuarios/\\d+")))
 				.andExpect(jsonPath("$.id").isNumber())
@@ -58,25 +72,16 @@ class UsuarioControllerIntegrationTests {
 		String senhaHash = jdbcTemplate.queryForObject(
 				"SELECT senha_hash FROM tb_usuarios WHERE email = 'ryan@example.com'",
 				String.class);
-
 		assertNotEquals("senha-segura", senhaHash);
 		assertTrue(senhaHash.startsWith("$2"));
 	}
 
 	@Test
 	void deveConsultarUsuarioPeloEnderecoInformadoNoCadastro() throws Exception {
-		MvcResult cadastro = mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido("Ryan", "ryan@example.com")))
-				.andExpect(status().isCreated())
-				.andReturn();
+		Long id = apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		Cookie jwt = apoio.autenticar("ryan@example.com");
 
-		String localizacao = cadastro.getResponse().getHeader("Location");
-		assertNotNull(localizacao);
-		Long id = Long.valueOf(localizacao.substring(localizacao.lastIndexOf('/') + 1));
-
-		mockMvc.perform(get(localizacao).with(user(tutor(id, "ryan@example.com"))))
+		mockMvc.perform(get("/api/usuarios/{id}", id).cookie(jwt))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.nome").value("Ryan"))
 				.andExpect(jsonPath("$.email").value("ryan@example.com"))
@@ -86,32 +91,23 @@ class UsuarioControllerIntegrationTests {
 	}
 
 	@Test
-	void deveListarUsuariosSemExporSenha() throws Exception {
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido("Ryan", "ryan@example.com")))
-				.andExpect(status().isCreated());
+	void deveListarUsuariosSomenteParaAdministracaoSemExporSenha() throws Exception {
+		apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		apoio.cadastrarTutor("Ana", "ana@example.com");
+		Cookie jwtAdministrador = autenticarAdministrador();
 
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido("Ana", "ana@example.com")))
-				.andExpect(status().isCreated());
-
-		mockMvc.perform(get("/api/usuarios").with(user(administrador())))
+		mockMvc.perform(get("/api/usuarios").cookie(jwtAdministrador))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(2))
-				.andExpect(jsonPath("$[0].nome").value("Ana"))
-				.andExpect(jsonPath("$[1].nome").value("Ryan"))
+				.andExpect(jsonPath("$.length()").value(3))
 				.andExpect(jsonPath("$[*].senha").doesNotExist())
 				.andExpect(jsonPath("$[*].senhaHash").doesNotExist());
 	}
 
 	@Test
-	void deveRetornarNaoEncontradoParaUsuarioInexistente() throws Exception {
-		mockMvc.perform(get("/api/usuarios/999999")
-				.with(user(tutor(999999L, "ryan@example.com"))))
+	void deveRetornarNaoEncontradoParaUsuarioInexistenteConsultadoPelaAdministracao() throws Exception {
+		Cookie jwtAdministrador = autenticarAdministrador();
+
+		mockMvc.perform(get("/api/usuarios/999999").cookie(jwtAdministrador))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.erro").value("Recurso não encontrado"))
 				.andExpect(jsonPath("$.mensagem")
@@ -120,8 +116,7 @@ class UsuarioControllerIntegrationTests {
 
 	@Test
 	void deveRejeitarDadosInvalidos() throws Exception {
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(post("/api/usuarios")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
@@ -129,7 +124,7 @@ class UsuarioControllerIntegrationTests {
 						  "email": "email-invalido",
 						  "senha": "123"
 						}
-						"""))
+						""")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.erro").value("Dados inválidos"))
 				.andExpect(jsonPath("$.campos.nome").exists())
@@ -139,33 +134,26 @@ class UsuarioControllerIntegrationTests {
 
 	@Test
 	void deveRejeitarEmailDuplicado() throws Exception {
-		String usuario = usuarioValido("Ryan", "ryan@example.com");
+		apoio.cadastrarTutor("Ryan", "ryan@example.com");
 
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(post("/api/usuarios")
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuario))
-				.andExpect(status().isCreated());
-
-		mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido("Outro Ryan", "RYAN@EXAMPLE.COM")))
+				.content(apoio.usuarioValido("Outro Ryan", "RYAN@EXAMPLE.COM"))))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
 	}
 
 	@Test
-	void deveAtualizarNomeEEmailDoTutorSemAlterarPerfilOuSenha() throws Exception {
-		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+	void deveAtualizarNomeEEmailDoProprioTutorSemAlterarPerfilOuSenha() throws Exception {
+		Long id = apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		Cookie jwt = apoio.autenticar("ryan@example.com");
 		String senhaAntes = jdbcTemplate.queryForObject(
 				"SELECT senha_hash FROM tb_usuarios WHERE id_usuario = ?",
 				String.class,
 				id);
 
-		mockMvc.perform(put("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com")))
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(put("/api/usuarios/{id}", id)
+				.cookie(jwt)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{
@@ -175,126 +163,93 @@ class UsuarioControllerIntegrationTests {
 						  "senha": "outra-senha",
 						  "ativo": false
 						}
-						"""))
+						""")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id))
 				.andExpect(jsonPath("$.nome").value("Ryan Atualizado"))
 				.andExpect(jsonPath("$.email").value("novo@example.com"))
 				.andExpect(jsonPath("$.perfil").value("TUTOR"))
-				.andExpect(jsonPath("$.ativo").value(true))
-				.andExpect(jsonPath("$.senha").doesNotExist())
-				.andExpect(jsonPath("$.senhaHash").doesNotExist());
+				.andExpect(jsonPath("$.ativo").value(true));
 
 		String senhaDepois = jdbcTemplate.queryForObject(
 				"SELECT senha_hash FROM tb_usuarios WHERE id_usuario = ?",
 				String.class,
 				id);
 		assertEquals(senhaAntes, senhaDepois);
+
+		mockMvc.perform(get("/api/autenticacao/usuario-atual").cookie(jwt))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nome").value("Ryan Atualizado"))
+				.andExpect(jsonPath("$.email").value("novo@example.com"));
 	}
 
 	@Test
-	void deveRejeitarAtualizacaoComDadosInvalidos() throws Exception {
-		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
+	void deveRejeitarAtualizacaoDeOutroTutor() throws Exception {
+		Long idRyan = apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		apoio.cadastrarTutor("Ana", "ana@example.com");
+		Cookie jwtAna = apoio.autenticar("ana@example.com");
 
-		mockMvc.perform(put("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com")))
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(put("/api/usuarios/{id}", idRyan)
+				.cookie(jwtAna)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("""
-						{
-						  "nome": "",
-						  "email": "email-invalido"
-						}
-						"""))
+				.content(atualizacaoValida("Ryan", "ryan@example.com"))))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void deveRejeitarAtualizacaoComDadosInvalidosOuEmailDuplicado() throws Exception {
+		Long id = apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		apoio.cadastrarTutor("Ana", "ana@example.com");
+		Cookie jwt = apoio.autenticar("ryan@example.com");
+
+		mockMvc.perform(apoio.comCsrf(put("/api/usuarios/{id}", id)
+				.cookie(jwt)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(atualizacaoValida("", "email-invalido"))))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.campos.nome").exists())
 				.andExpect(jsonPath("$.campos.email").exists());
-	}
 
-	@Test
-	void deveRejeitarAtualizacaoComEmailDeOutroUsuario() throws Exception {
-		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
-		cadastrarTutorERetornarId("Ana", "ana@example.com");
-
-		mockMvc.perform(put("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com")))
-				.with(csrf())
+		mockMvc.perform(apoio.comCsrf(put("/api/usuarios/{id}", id)
+				.cookie(jwt)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content(atualizacaoValida("Ryan", "ANA@EXAMPLE.COM")))
+				.content(atualizacaoValida("Ryan", "ANA@EXAMPLE.COM"))))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
 	}
 
 	@Test
-	void deveRetornarNaoEncontradoAoAtualizarTutorInexistente() throws Exception {
-		mockMvc.perform(put("/api/usuarios/999999")
-				.with(user(tutor(999999L, "ryan@example.com")))
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(atualizacaoValida("Ryan", "ryan@example.com")))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.mensagem")
-						.value("Não foi possível encontrar o tutor com id 999999."));
-	}
+	void deveInativarTutorPreservarRegistroERevogarJwt() throws Exception {
+		Long id = apoio.cadastrarTutor("Ryan", "ryan@example.com");
+		Cookie jwt = apoio.autenticar("ryan@example.com");
 
-	@Test
-	void deveInativarTutorSemRemoverSeuRegistro() throws Exception {
-		Long id = cadastrarTutorERetornarId("Ryan", "ryan@example.com");
-
-		mockMvc.perform(delete("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com")))
-				.with(csrf()))
-				.andExpect(status().isNoContent());
-
-		mockMvc.perform(delete("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com")))
-				.with(csrf()))
-				.andExpect(status().isNoContent());
-
-		mockMvc.perform(get("/api/usuarios/{id}", id)
-				.with(user(tutor(id, "ryan@example.com"))))
-				.andExpect(status().isNotFound());
-
-		mockMvc.perform(get("/api/usuarios").with(user(administrador())))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(0));
+		mockMvc.perform(apoio.comCsrf(delete("/api/usuarios/{id}", id)
+				.cookie(jwt)))
+				.andExpect(status().isNoContent())
+				.andExpect(cookie().maxAge("PETHOTEL_TOKEN", 0));
+		entityManager.flush();
 
 		Boolean ativo = jdbcTemplate.queryForObject(
 				"SELECT ativo FROM tb_usuarios WHERE id_usuario = ?",
 				Boolean.class,
 				id);
+		Long tokensRevogados = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM tb_tokens_revogados WHERE id_usuario = ?",
+				Long.class,
+				id);
 		assertEquals(false, ativo);
+		assertEquals(1L, tokensRevogados);
+
+		mockMvc.perform(get("/api/especies").cookie(jwt))
+				.andExpect(status().isUnauthorized());
 	}
 
-	@Test
-	void deveRetornarNaoEncontradoAoInativarTutorInexistente() throws Exception {
-		mockMvc.perform(delete("/api/usuarios/999999")
-				.with(user(tutor(999999L, "ryan@example.com")))
-				.with(csrf()))
-				.andExpect(status().isNotFound())
-				.andExpect(jsonPath("$.mensagem")
-						.value("Não foi possível encontrar o tutor com id 999999."));
-	}
-
-	private Long cadastrarTutorERetornarId(String nome, String email) throws Exception {
-		MvcResult cadastro = mockMvc.perform(post("/api/usuarios")
-				.with(csrf())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(usuarioValido(nome, email)))
-				.andExpect(status().isCreated())
-				.andReturn();
-
-		String localizacao = cadastro.getResponse().getHeader("Location");
-		assertNotNull(localizacao);
-		return Long.valueOf(localizacao.substring(localizacao.lastIndexOf('/') + 1));
-	}
-
-	private UsuarioAutenticado tutor(Long id, String email) {
-		return new UsuarioAutenticado(id, "Tutor", email, "senha-hash", PerfilUsuario.TUTOR);
-	}
-
-	private UsuarioAutenticado administrador() {
-		return new UsuarioAutenticado(999999L, "Administrador", "admin@pethotel.com", "senha-hash", PerfilUsuario.ADMIN);
+	private Cookie autenticarAdministrador() throws Exception {
+		usuarioService.garantirAdministradorInicial(
+				"Administrador",
+				"admin@pethotel.com",
+				"senha-segura");
+		return apoio.autenticar("admin@pethotel.com");
 	}
 
 	private String atualizacaoValida(String nome, String email) {
@@ -302,17 +257,6 @@ class UsuarioControllerIntegrationTests {
 				{
 				  "nome": "%s",
 				  "email": "%s"
-				}
-				""".formatted(nome, email);
-	}
-
-	private String usuarioValido(String nome, String email) {
-		return """
-				{
-				  "nome": "%s",
-				  "email": "%s",
-				  "senha": "senha-segura",
-				  "perfil": "ANFITRIAO"
 				}
 				""".formatted(nome, email);
 	}

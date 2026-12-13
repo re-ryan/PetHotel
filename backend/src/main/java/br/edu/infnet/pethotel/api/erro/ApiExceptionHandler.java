@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import br.edu.infnet.pethotel.aplicacao.excecao.CredenciaisInvalidasException;
 import br.edu.infnet.pethotel.aplicacao.excecao.EmailJaCadastradoException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
 
@@ -31,6 +32,11 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(EmailJaCadastradoException.class)
 	public ResponseEntity<ErroResponse> tratarEmailJaCadastrado(EmailJaCadastradoException exception) {
 		return resposta(HttpStatus.CONFLICT, "E-mail já cadastrado", exception.getMessage(), Map.of());
+	}
+
+	@ExceptionHandler(CredenciaisInvalidasException.class)
+	public ResponseEntity<ErroResponse> tratarCredenciaisInvalidas(CredenciaisInvalidasException exception) {
+		return resposta(HttpStatus.UNAUTHORIZED, "Não autenticado", exception.getMessage(), Map.of());
 	}
 
 	@ExceptionHandler(RecursoNaoEncontradoException.class)

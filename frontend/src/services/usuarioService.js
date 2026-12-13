@@ -1,22 +1,8 @@
-import { AutenticacaoServiceError, obterTokenCsrf } from './autenticacaoService.js'
+import { ApiError, CODIGOS_ERRO_API, requisicaoApi } from './apiClient.js'
 
 const ENDPOINT_USUARIOS = '/api/usuarios'
 
-export const CODIGOS_ERRO_USUARIO = Object.freeze({
-  HTTP: 'http',
-  REDE: 'rede',
-  RESPOSTA_INVALIDA: 'resposta-invalida',
-})
-
-export class UsuarioServiceError extends Error {
-  constructor(codigo, mensagem, { statusHttp = null, campos = {}, causa } = {}) {
-    super(mensagem, causa ? { cause: causa } : undefined)
-    this.name = 'UsuarioServiceError'
-    this.codigo = codigo
-    this.statusHttp = statusHttp
-    this.campos = campos
-  }
-}
+export { ApiError as UsuarioServiceError, CODIGOS_ERRO_API as CODIGOS_ERRO_USUARIO }
 
 function possuiTexto(valor) {
   return typeof valor === 'string' && valor.trim().length > 0
@@ -41,145 +27,47 @@ function validarId(id) {
   }
 }
 
-async function prepararTokenCsrf(fetchImpl, signal) {
-  try {
-    return await obterTokenCsrf({ fetchImpl, signal })
-  } catch (erro) {
-    if (erro?.name === 'AbortError') throw erro
-    if (erro instanceof AutenticacaoServiceError) {
-      throw new UsuarioServiceError(erro.codigo, erro.message, {
-        statusHttp: erro.statusHttp,
-        causa: erro,
-      })
-    }
-    throw erro
+function validarTutor(usuario, mensagem, idEsperado = null) {
+  if (!usuarioValido(usuario) || (idEsperado !== null && usuario.id !== idEsperado)) {
+    throw new ApiError(CODIGOS_ERRO_API.RESPOSTA_INVALIDA, mensagem)
   }
-}
-
-async function executarRequisicao(url, opcoes, fetchImpl, { possuiResposta = true } = {}) {
-  let resposta
-
-  try {
-    resposta = await fetchImpl(url, opcoes)
-  } catch (erro) {
-    if (erro?.name === 'AbortError') {
-      throw erro
-    }
-
-    throw new UsuarioServiceError(
-      CODIGOS_ERRO_USUARIO.REDE,
-      'Não foi possível conectar ao backend.',
-      { causa: erro },
-    )
-  }
-
-  if (!resposta.ok) {
-    let detalhes = {}
-
-    try {
-      detalhes = await resposta.json()
-    } catch {
-      detalhes = {}
-    }
-
-    throw new UsuarioServiceError(
-      CODIGOS_ERRO_USUARIO.HTTP,
-      detalhes.mensagem || `A API respondeu com o status ${resposta.status}.`,
-      {
-        statusHttp: resposta.status,
-        campos: detalhes.campos && typeof detalhes.campos === 'object' ? detalhes.campos : {},
-      },
-    )
-  }
-
-  if (!possuiResposta) {
-    return undefined
-  }
-
-  try {
-    return await resposta.json()
-  } catch (erro) {
-    throw new UsuarioServiceError(
-      CODIGOS_ERRO_USUARIO.RESPOSTA_INVALIDA,
-      'A API retornou uma resposta que não pôde ser lida.',
-      { causa: erro },
-    )
-  }
+  return usuario
 }
 
 export async function cadastrarUsuario(usuario, { fetchImpl = globalThis.fetch, signal } = {}) {
-  if (typeof fetchImpl !== 'function') {
-    throw new TypeError('Uma implementação de fetch é obrigatória.')
-  }
-
-  const csrf = await prepararTokenCsrf(fetchImpl, signal)
-  const usuarioCriado = await executarRequisicao(ENDPOINT_USUARIOS, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.nomeCabecalho]: csrf.token,
-    },
-    credentials: 'same-origin',
-    body: JSON.stringify(usuario),
+  const usuarioCriado = await requisicaoApi(ENDPOINT_USUARIOS, {
+    fetchImpl,
     signal,
-  }, fetchImpl)
-
-  if (!usuarioValido(usuarioCriado)) {
-    throw new UsuarioServiceError(
-      CODIGOS_ERRO_USUARIO.RESPOSTA_INVALIDA,
-      'A API retornou o usuário criado em formato inesperado.',
-    )
-  }
-
-  return usuarioCriado
+    method: 'POST',
+    body: usuario,
+    protegerComCsrf: true,
+  })
+  return validarTutor(usuarioCriado, 'A API retornou o usuário criado em formato inesperado.')
 }
 
 export async function atualizarTutor(id, dados, { fetchImpl = globalThis.fetch, signal } = {}) {
   validarId(id)
-
-  if (typeof fetchImpl !== 'function') {
-    throw new TypeError('Uma implementação de fetch é obrigatória.')
-  }
-
-  const csrf = await prepararTokenCsrf(fetchImpl, signal)
-  const tutorAtualizado = await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
-    method: 'PUT',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      [csrf.nomeCabecalho]: csrf.token,
-    },
-    credentials: 'same-origin',
-    body: JSON.stringify({ nome: dados.nome, email: dados.email }),
+  const tutorAtualizado = await requisicaoApi(`${ENDPOINT_USUARIOS}/${id}`, {
+    fetchImpl,
     signal,
-  }, fetchImpl)
-
-  if (!usuarioValido(tutorAtualizado) || tutorAtualizado.id !== id) {
-    throw new UsuarioServiceError(
-      CODIGOS_ERRO_USUARIO.RESPOSTA_INVALIDA,
-      'A API retornou o tutor atualizado em formato inesperado.',
-    )
-  }
-
-  return tutorAtualizado
+    method: 'PUT',
+    body: { nome: dados.nome, email: dados.email },
+    protegerComCsrf: true,
+  })
+  return validarTutor(
+    tutorAtualizado,
+    'A API retornou o tutor atualizado em formato inesperado.',
+    id,
+  )
 }
 
 export async function inativarTutor(id, { fetchImpl = globalThis.fetch, signal } = {}) {
   validarId(id)
-
-  if (typeof fetchImpl !== 'function') {
-    throw new TypeError('Uma implementação de fetch é obrigatória.')
-  }
-
-  const csrf = await prepararTokenCsrf(fetchImpl, signal)
-  await executarRequisicao(`${ENDPOINT_USUARIOS}/${id}`, {
-    method: 'DELETE',
-    headers: {
-      Accept: 'application/json',
-      [csrf.nomeCabecalho]: csrf.token,
-    },
-    credentials: 'same-origin',
+  await requisicaoApi(`${ENDPOINT_USUARIOS}/${id}`, {
+    fetchImpl,
     signal,
-  }, fetchImpl, { possuiResposta: false })
+    method: 'DELETE',
+    protegerComCsrf: true,
+    possuiResposta: false,
+  })
 }

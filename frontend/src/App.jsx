@@ -3,10 +3,12 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import Icon from './components/Icon.jsx'
+import LoginDialog from './components/LoginDialog.jsx'
 import {
   AutenticacaoServiceError,
-  autenticar,
-  consultarSessao,
+  consultarUsuarioAtual,
+  logout,
 } from './services/autenticacaoService.js'
 import { StatusServiceError, consultarStatus } from './services/statusService.js'
 import './App.css'
@@ -54,20 +56,6 @@ const ROTULOS_PERFIL = {
   ANFITRIAO: 'Anfitrião',
 }
 
-function Icon({ name, size = 20 }) {
-  const paths = {
-    paw: <><circle cx="7" cy="7" r="2" /><circle cx="12" cy="5" r="2" /><circle cx="17" cy="7" r="2" /><circle cx="19" cy="12" r="2" /><path d="M7.8 13.2c1.2-2.1 2.5-3.2 4.2-3.2s3 1.1 4.2 3.2c1.4 2.5-.2 5.8-3.1 5.8h-2.2c-2.9 0-4.5-3.3-3.1-5.8Z" /></>,
-    shield: <><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></>,
-    arrow: <><path d="M5 12h14" /><path d="m14 7 5 5-5 5" /></>,
-  }
-
-  return (
-    <svg aria-hidden="true" className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {paths[name]}
-    </svg>
-  )
-}
-
 async function obterEstadoConexao(signal) {
   try {
     const dados = await consultarStatus({ signal })
@@ -83,12 +71,10 @@ function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
-  const [mensagemLogin, setMensagemLogin] = useState('')
-  const [enviandoLogin, setEnviandoLogin] = useState(false)
-  const [formularioLogin, setFormularioLogin] = useState({ email: '', senha: '' })
+  const [enviandoLogout, setEnviandoLogout] = useState(false)
+  const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
   const botaoLoginRef = useRef(null)
-  const campoEmailRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -98,7 +84,7 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    consultarSessao({ signal: controller.signal })
+    consultarUsuarioAtual({ signal: controller.signal })
       .then((usuario) => setSessao({
         estado: usuario ? 'autenticada' : 'anonima',
         usuario,
@@ -110,22 +96,6 @@ function App() {
       })
     return () => controller.abort()
   }, [])
-
-  useEffect(() => {
-    if (!loginAberto) return undefined
-    const overflowAnterior = document.body.style.overflow
-    const botaoLogin = botaoLoginRef.current
-    const focarEmail = window.requestAnimationFrame(() => campoEmailRef.current?.focus())
-    const fecharComEscape = (evento) => evento.key === 'Escape' && setLoginAberto(false)
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', fecharComEscape)
-    return () => {
-      window.cancelAnimationFrame(focarEmail)
-      document.body.style.overflow = overflowAnterior
-      document.removeEventListener('keydown', fecharComEscape)
-      botaoLogin?.focus()
-    }
-  }, [loginAberto])
 
   const tentarNovamente = async () => {
     setConexao({ estado: 'carregando' })
@@ -139,28 +109,25 @@ function App() {
   }
 
   const abrirLogin = () => {
-    setMensagemLogin('')
     setLoginAberto(true)
   }
 
-  const enviarLogin = async (evento) => {
-    evento.preventDefault()
-    setEnviandoLogin(true)
-    setMensagemLogin('')
+  const encerrarSessao = async () => {
+    setEnviandoLogout(true)
+    setMensagemSessao('')
 
     try {
-      const usuario = await autenticar(formularioLogin)
-      setSessao({ estado: 'autenticada', usuario })
-      setFormularioLogin({ email: '', senha: '' })
-      setLoginAberto(false)
+      await logout()
+      setCadastroAberto(false)
+      setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
-      setMensagemLogin(
+      setMensagemSessao(
         erro instanceof AutenticacaoServiceError
           ? erro.message
-          : 'Não foi possível entrar na plataforma.',
+          : 'Não foi possível sair da plataforma.',
       )
     } finally {
-      setEnviandoLogin(false)
+      setEnviandoLogout(false)
     }
   }
 
@@ -186,16 +153,27 @@ function App() {
           </nav>
           <div className="header-actions">
             {sessao.estado === 'autenticada' ? (
-              <button
-                className="session-trigger"
-                type="button"
-                onClick={() => sessao.usuario.perfil === 'TUTOR' && setCadastroAberto(true)}
-                disabled={sessao.usuario.perfil !== 'TUTOR'}
-                title={sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Sessão autenticada'}
-              >
-                <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
-                <strong>{sessao.usuario.nome}</strong>
-              </button>
+              <div className="authenticated-actions">
+                <button
+                  className="session-trigger"
+                  type="button"
+                  onClick={() => sessao.usuario.perfil === 'TUTOR' && setCadastroAberto(true)}
+                  disabled={sessao.usuario.perfil !== 'TUTOR'}
+                  title={sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Usuário autenticado'}
+                >
+                  <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
+                  <strong>{sessao.usuario.nome}</strong>
+                </button>
+                <button
+                  className="logout-trigger"
+                  type="button"
+                  onClick={encerrarSessao}
+                  disabled={enviandoLogout}
+                >
+                  {enviandoLogout ? 'Saindo...' : 'Sair'}
+                </button>
+                {mensagemSessao && <p className="session-feedback" role="alert">{mensagemSessao}</p>}
+              </div>
             ) : (
               <>
                 <button className="login-trigger" type="button" ref={botaoLoginRef} onClick={abrirLogin}>Entrar</button>
@@ -258,22 +236,15 @@ function App() {
       </footer>
 
       {loginAberto && (
-        <div className="login-overlay" onMouseDown={(evento) => evento.target === evento.currentTarget && setLoginAberto(false)}>
-          <section className="login-dialog" role="dialog" aria-modal="true" aria-labelledby="login-title">
-            <div className="login-visual"><img src={heroPetHotel} alt="" /><div className="login-visual-shade" /><div className="login-visual-content"><span className="login-brand-mark"><Icon name="paw" size={24} /></span><div><span className="eyebrow">PetHotel</span><h2>O cuidado continua daqui.</h2><p>Acompanhe reservas, anúncios e os detalhes de cada estadia.</p></div></div></div>
-            <div className="login-content">
-              <button className="login-close" type="button" aria-label="Fechar tela de login" onClick={() => setLoginAberto(false)}>×</button>
-              <div className="login-heading"><span className="eyebrow">Bem-vindo de volta</span><h2 id="login-title">Entre na sua conta</h2><p>O acesso é único para tutores, anfitriões e administração.</p></div>
-              <form className="login-form" onSubmit={enviarLogin}>
-                <label htmlFor="login-email">E-mail</label><input id="login-email" name="email" type="email" ref={campoEmailRef} value={formularioLogin.email} onChange={(evento) => setFormularioLogin((atual) => ({ ...atual, email: evento.target.value }))} autoComplete="email" placeholder="voce@exemplo.com" required />
-                <div className="password-label"><label htmlFor="login-password">Senha</label><span>Use sua senha cadastrada</span></div>
-                <input id="login-password" name="password" type="password" value={formularioLogin.senha} onChange={(evento) => setFormularioLogin((atual) => ({ ...atual, senha: evento.target.value }))} autoComplete="current-password" placeholder="Digite sua senha" minLength="8" required />
-                <button className="login-submit" type="submit" disabled={enviandoLogin}>{enviandoLogin ? 'Entrando...' : 'Entrar na plataforma'}</button>{mensagemLogin && <p className="login-feedback error" role="alert">{mensagemLogin}</p>}
-              </form>
-              <p className="login-register">Ainda não tem cadastro? <button type="button" onClick={abrirCadastro}>Crie sua conta</button></p>
-            </div>
-          </section>
-        </div>
+        <LoginDialog
+          onFechar={() => setLoginAberto(false)}
+          onAbrirCadastro={abrirCadastro}
+          onAutenticado={(usuario) => {
+            setSessao({ estado: 'autenticada', usuario })
+            setLoginAberto(false)
+          }}
+          retornarFocoRef={botaoLoginRef}
+        />
       )}
       {cadastroAberto && (
         <CadastroUsuarioDialog

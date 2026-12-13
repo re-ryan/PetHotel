@@ -5,6 +5,9 @@ import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,8 +20,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.edu.infnet.pethotel.aplicacao.UsuarioService;
 import br.edu.infnet.pethotel.modelo.Usuario;
+import br.edu.infnet.pethotel.seguranca.EncerramentoAutenticacaoService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 @RestController
@@ -26,9 +30,13 @@ import jakarta.validation.Valid;
 public class UsuarioController {
 
 	private final UsuarioService usuarioService;
+	private final EncerramentoAutenticacaoService encerramentoAutenticacaoService;
 
-	public UsuarioController(UsuarioService usuarioService) {
+	public UsuarioController(
+			UsuarioService usuarioService,
+			EncerramentoAutenticacaoService encerramentoAutenticacaoService) {
 		this.usuarioService = usuarioService;
+		this.encerramentoAutenticacaoService = encerramentoAutenticacaoService;
 	}
 
 	@GetMapping
@@ -71,12 +79,14 @@ public class UsuarioController {
 
 	@DeleteMapping("/{id}")
 	@PreAuthorize("@permissaoUsuario.podeAlterar(#id, authentication)")
-	public ResponseEntity<Void> inativar(@PathVariable Long id, HttpServletRequest request) {
+	public ResponseEntity<Void> inativar(
+			@PathVariable Long id,
+			@AuthenticationPrincipal Jwt jwt,
+			Authentication authentication,
+			HttpServletRequest request,
+			HttpServletResponse response) {
 		usuarioService.inativarTutor(id);
-		HttpSession sessao = request.getSession(false);
-		if (sessao != null) {
-			sessao.invalidate();
-		}
+		encerramentoAutenticacaoService.encerrar(jwt, authentication, request, response);
 		return ResponseEntity.noContent().build();
 	}
 }

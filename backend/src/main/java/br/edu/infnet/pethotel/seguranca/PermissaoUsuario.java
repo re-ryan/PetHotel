@@ -22,9 +22,6 @@ public class PermissaoUsuario {
 	}
 
 	private UsuarioAutenticado obterUsuario(Authentication authentication) {
-		if (authentication == null || !(authentication.getPrincipal() instanceof UsuarioAutenticado usuario)) {
-			return null;
-		}
-		return usuario;
+		return UsuarioAutenticado.de(authentication);
 	}
 }

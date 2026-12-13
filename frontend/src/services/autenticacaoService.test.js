@@ -4,9 +4,10 @@ import {
   AutenticacaoServiceError,
   CODIGOS_ERRO_AUTENTICACAO,
   autenticar,
-  consultarSessao,
+  consultarUsuarioAtual,
+  logout,
   obterTokenCsrf,
-  sessaoValida,
+  usuarioAutenticadoValido,
 } from './autenticacaoService.js'
 
 const sessaoDaApi = {
@@ -47,8 +48,11 @@ test('autentica com e-mail e senha protegidos pelo token CSRF', async () => {
     assert.equal(url, '/api/autenticacao/login')
     assert.equal(opcoes.method, 'POST')
     assert.equal(opcoes.headers['X-CSRF-TOKEN'], 'token-seguro')
-    assert.equal(opcoes.headers['Content-Type'], 'application/x-www-form-urlencoded;charset=UTF-8')
-    assert.equal(opcoes.body, 'username=ryan%40example.com&password=senha-segura')
+    assert.equal(opcoes.headers['Content-Type'], 'application/json')
+    assert.deepEqual(JSON.parse(opcoes.body), {
+      email: 'ryan@example.com',
+      senha: 'senha-segura',
+    })
     assert.equal(opcoes.credentials, 'same-origin')
     return respostaJson(sessaoDaApi)
   }
@@ -59,9 +63,9 @@ test('autentica com e-mail e senha protegidos pelo token CSRF', async () => {
   }, { fetchImpl }), sessaoDaApi)
 })
 
-test('trata ausência de sessão como visitante, sem classificar como falha', async () => {
+test('trata ausência de usuário autenticado como visitante', async () => {
   const fetchImpl = async () => respostaJson({}, { ok: false, status: 401 })
-  assert.equal(await consultarSessao({ fetchImpl }), null)
+  assert.equal(await consultarUsuarioAtual({ fetchImpl }), null)
 })
 
 test('preserva a mensagem genérica de credenciais inválidas', async () => {
@@ -86,8 +90,48 @@ test('preserva a mensagem genérica de credenciais inválidas', async () => {
   )
 })
 
-test('valida o contrato público da sessão sem aceitar senha', () => {
-  assert.equal(sessaoValida(sessaoDaApi), true)
-  assert.equal(sessaoValida({ ...sessaoDaApi, id: '1' }), false)
-  assert.equal(sessaoValida({ ...sessaoDaApi, perfil: 'VISITANTE' }), false)
+test('realiza logout protegido por CSRF sem tentar ler a resposta vazia', async () => {
+  let chamada = 0
+  let tentouLerCorpo = false
+  const fetchImpl = async (url, opcoes) => {
+    chamada += 1
+    if (chamada === 1) {
+      return respostaJson({ token: 'token-seguro', nomeCabecalho: 'X-CSRF-TOKEN' })
+    }
+    assert.equal(url, '/api/autenticacao/logout')
+    assert.equal(opcoes.method, 'POST')
+    assert.equal(opcoes.headers['X-CSRF-TOKEN'], 'token-seguro')
+    return {
+      ok: true,
+      status: 204,
+      json: async () => {
+        tentouLerCorpo = true
+      },
+    }
+  }
+
+  assert.equal(await logout({ fetchImpl }), undefined)
+  assert.equal(tentouLerCorpo, false)
+})
+
+test('conclui o logout local quando o token já não é aceito pelo backend', async () => {
+  let chamada = 0
+  const fetchImpl = async () => {
+    chamada += 1
+    if (chamada === 1) {
+      return respostaJson({ token: 'token-seguro', nomeCabecalho: 'X-CSRF-TOKEN' })
+    }
+    return respostaJson(
+      { mensagem: 'Faça login para acessar este recurso.' },
+      { ok: false, status: 401 },
+    )
+  }
+
+  assert.equal(await logout({ fetchImpl }), undefined)
+})
+
+test('valida o contrato público do usuário autenticado sem aceitar senha', () => {
+  assert.equal(usuarioAutenticadoValido(sessaoDaApi), true)
+  assert.equal(usuarioAutenticadoValido({ ...sessaoDaApi, id: '1' }), false)
+  assert.equal(usuarioAutenticadoValido({ ...sessaoDaApi, perfil: 'VISITANTE' }), false)
 })

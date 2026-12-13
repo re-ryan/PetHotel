@@ -1,0 +1,50 @@
+package br.edu.infnet.pethotel.seguranca;
+
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Component;
+
+import br.edu.infnet.pethotel.modelo.PerfilUsuario;
+import br.edu.infnet.pethotel.repositorio.UsuarioRepository;
+
+@Component
+public class TokenJwtValidator implements OAuth2TokenValidator<Jwt> {
+
+	private static final OAuth2Error TOKEN_INVALIDO = new OAuth2Error(
+			"invalid_token",
+			"O token não representa um usuário ativo ou foi revogado.",
+			null);
+
+	private final UsuarioRepository usuarioRepository;
+	private final TokenRevogadoService tokenRevogadoService;
+
+	public TokenJwtValidator(
+			UsuarioRepository usuarioRepository,
+			TokenRevogadoService tokenRevogadoService) {
+		this.usuarioRepository = usuarioRepository;
+		this.tokenRevogadoService = tokenRevogadoService;
+	}
+
+	@Override
+	public OAuth2TokenValidatorResult validate(Jwt jwt) {
+		try {
+			Long idUsuario = Long.valueOf(jwt.getSubject());
+			PerfilUsuario perfil = PerfilUsuario.valueOf(jwt.getClaimAsString("perfil"));
+			String identificadorToken = jwt.getId();
+
+			if (identificadorToken == null
+					|| tokenRevogadoService.estaRevogado(identificadorToken)
+					|| usuarioRepository.findByIdAndAtivoTrue(idUsuario)
+							.filter(usuario -> usuario.getPerfil() == perfil)
+							.isEmpty()) {
+				return OAuth2TokenValidatorResult.failure(TOKEN_INVALIDO);
+			}
+
+			return OAuth2TokenValidatorResult.success();
+		} catch (IllegalArgumentException | NullPointerException exception) {
+			return OAuth2TokenValidatorResult.failure(TOKEN_INVALIDO);
+		}
+	}
+}
