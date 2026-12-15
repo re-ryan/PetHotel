@@ -1,0 +1,88 @@
+name: pethotel
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-pethotel}
+      POSTGRES_USER: ${DB_USERNAME:-pethotel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no ambiente ou arquivo .env}
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - interna
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    image: pethotel-backend:local
+    build:
+      context: ./backend
+    restart: unless-stopped
+    init: true
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-pethotel}
+      DB_USERNAME: ${DB_USERNAME:-pethotel}
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no ambiente ou arquivo .env}
+      PETHOTEL_JWT_SECRET: ${PETHOTEL_JWT_SECRET:?Defina PETHOTEL_JWT_SECRET no ambiente ou arquivo .env}
+      PETHOTEL_COOKIE_SEGURO: ${PETHOTEL_COOKIE_SEGURO:-false}
+      PETHOTEL_ADMIN_NOME: ${PETHOTEL_ADMIN_NOME:-Administrador}
+      PETHOTEL_ADMIN_EMAIL: ${PETHOTEL_ADMIN_EMAIL:-}
+      PETHOTEL_ADMIN_SENHA: ${PETHOTEL_ADMIN_SENHA:-}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SHUTDOWN: graceful
+      SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/api/status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - interna
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+
+  frontend:
+    image: pethotel-frontend:local
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    init: true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${PETHOTEL_HTTP_PORT:-8088}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - interna
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 10s
+
+networks:
+  interna:
+    driver: bridge
+
+volumes:
+  dados_postgres:

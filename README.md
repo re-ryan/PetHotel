@@ -4,7 +4,7 @@ Plataforma acadêmica que conecta tutores a hotéis, creches e pet sitters, dese
 
 ## Estado atual
 
-O projeto está na **Etapa 5 — Melhorias e segurança avançada**. As entregas anteriores foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete` e `etapa-4-seguranca`. Até o momento foram implementados:
+O projeto está na **Etapa 6 — Implantação, containers e deploy do frontend**. As etapas obrigatórias anteriores foram concluídas e preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca` e `etapa-5-melhorias-jwt`. A containerização local da Etapa 6 está pronta; a etapa permanecerá em andamento até a validação do ambiente público. Até o momento foram implementados:
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
@@ -27,7 +27,11 @@ O projeto está na **Etapa 5 — Melhorias e segurança avançada**. As entregas
 - provisionamento opcional e idempotente do primeiro administrador por variáveis de ambiente;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
-- testes automatizados no backend e no frontend.
+- testes automatizados no backend e no frontend;
+- imagens Docker separadas para frontend e backend, executadas sem privilégios de superusuário;
+- ambiente Docker Compose com React/Nginx, Spring Boot e PostgreSQL;
+- proxy reverso do Nginx para manter frontend e API na mesma origem;
+- volume persistente para os dados do PostgreSQL e healthchecks dos três serviços.
 
 O fluxo funcional de anúncios, animais e reservas permanece para as próximas entregas do MVP.
 
@@ -44,14 +48,18 @@ O fluxo funcional de anúncios, animais e reservas permanece para as próximas e
 - Maven;
 - React;
 - Vite;
-- Node.js e npm.
+- Node.js e npm;
+- Docker e Docker Compose;
+- Nginx.
 
 ## Estrutura
 
 ```text
 .
-├── backend/      API REST Spring Boot
-└── frontend/     aplicação React
+├── backend/       API REST Spring Boot e sua imagem Docker
+├── frontend/      aplicação React, Nginx e sua imagem Docker
+├── compose.yaml   orquestração local dos três serviços
+└── .env.example   exemplo das variáveis necessárias
 ```
 
 ## Execução local
@@ -102,6 +110,43 @@ npm run dev
 ```
 
 O frontend ficará disponível em `http://localhost:5173`. Durante o desenvolvimento, o Vite encaminha as chamadas iniciadas por `/api` para o backend local.
+
+### Ambiente completo com Docker Compose
+
+O ambiente containerizado não exige Node.js, Java ou PostgreSQL instalados na máquina anfitriã. Copie o exemplo de configuração e substitua todas as credenciais antes de iniciar:
+
+```bash
+cp .env.example .env
+```
+
+Gere uma chave JWT Base64 com pelo menos 32 bytes e use o resultado em `PETHOTEL_JWT_SECRET` dentro do arquivo `.env`:
+
+```bash
+openssl rand -base64 32
+```
+
+O arquivo `.env` é local e não deve ser versionado. Com as variáveis configuradas, construa e inicie os serviços:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+Por padrão, a aplicação completa ficará disponível em `http://localhost:8088`. Somente o Nginx publica uma porta no host; backend e PostgreSQL permanecem acessíveis apenas pela rede interna do Compose. As chamadas iniciadas por `/api` são encaminhadas pelo Nginx ao backend.
+
+Para acompanhar a inicialização:
+
+```bash
+docker compose logs -f
+```
+
+Para encerrar os containers preservando o banco:
+
+```bash
+docker compose down
+```
+
+O volume `pethotel_dados_postgres` mantém os dados entre recriações dos containers. O comando `docker compose down -v` também remove esse volume e, portanto, apaga o banco containerizado.
 
 ## Endpoints implementados
 
@@ -233,5 +278,5 @@ O conjunto atual possui 25 testes automatizados, além das verificações de lin
 
 ## Deploy
 
-O projeto ainda não possui deploy. A aplicação deve ser executada localmente com as instruções acima.
+A estratégia da Etapa 6 utiliza as mesmas três imagens do ambiente local em uma instância AWS EC2: Nginx como único ponto público, backend e PostgreSQL na rede interna. A containerização e a validação local estão concluídas; o endereço público, o HTTPS e a configuração definitiva do cookie `Secure` serão documentados após a implantação na AWS.
 
