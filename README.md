@@ -4,7 +4,7 @@ Plataforma acadêmica que conecta tutores a hotéis, creches e pet sitters, dese
 
 ## Estado atual
 
-O projeto está na **Etapa 6 — Implantação, containers e deploy do frontend**. As etapas obrigatórias anteriores foram concluídas e preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca` e `etapa-5-melhorias-jwt`. A containerização e a implantação pública da Etapa 6 estão concluídas; a tag da etapa será criada após a auditoria final. Foram implementados:
+O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do frontend**. As entregas foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca`, `etapa-5-melhorias-jwt` e `etapa-6-deploy`. Foram implementados:
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
