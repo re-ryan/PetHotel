@@ -4,7 +4,7 @@ Plataforma acadêmica que conecta tutores a hotéis, creches e pet sitters, dese
 
 ## Estado atual
 
-O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do frontend**. As entregas foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca`, `etapa-5-melhorias-jwt` e `etapa-6-deploy`. Foram implementados:
+O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do frontend** e iniciou a **Etapa 6.5 — melhorias do MVP comercial**. As entregas acadêmicas foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca`, `etapa-5-melhorias-jwt` e `etapa-6-deploy`. A tag da Etapa 6.5 será criada somente após o encerramento de todos os seus blocos. Foram implementados:
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
@@ -25,6 +25,8 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - listagem de usuários restrita à administração;
 - respostas JSON padronizadas para acessos não autenticados ou não autorizados;
 - provisionamento opcional e idempotente do primeiro administrador por variáveis de ambiente;
+- cadastro, consulta, edição, ativação e inativação de anfitriões exclusivamente pela administração;
+- invalidação de JWTs anteriores quando uma conta de anfitrião é ativada ou inativada;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -232,6 +234,20 @@ Resposta inicial esperada:
 ]
 ```
 
+### Administração de anfitriões
+
+```text
+GET  http://localhost:8080/api/anfitrioes
+GET  http://localhost:8080/api/anfitrioes/{id}
+POST http://localhost:8080/api/anfitrioes
+PUT  http://localhost:8080/api/anfitrioes/{id}
+PUT  http://localhost:8080/api/anfitrioes/{id}/ativacao
+```
+
+Todos os endpoints exigem autenticação com perfil `ADMIN`; as operações mutáveis também exigem CSRF. O cadastro cria, na mesma transação, a conta com perfil `ANFITRIAO` e os dados comerciais do anfitrião. A ativação ou inativação mantém conta e anfitrião sincronizados e invalida definitivamente os JWTs emitidos antes da alteração. A senha inicial é armazenada somente como hash BCrypt e nunca é devolvida pela API.
+
+Depois do login administrativo, o botão de perfil abre a tela para listar, cadastrar, editar, ativar e inativar anfitriões contratados. O cadastro público continua criando exclusivamente tutores.
+
 ## Verificação da integração
 
 Com os dois projetos em execução:
@@ -253,7 +269,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 33 testes automatizados.
+O conjunto atual possui 39 testes automatizados.
 
 ### Frontend
 
@@ -264,7 +280,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 25 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 31 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 

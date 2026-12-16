@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 import br.edu.infnet.pethotel.modelo.PerfilUsuario;
+import br.edu.infnet.pethotel.modelo.Usuario;
 import br.edu.infnet.pethotel.repositorio.UsuarioRepository;
 
 @Component
@@ -33,12 +34,15 @@ public class TokenJwtValidator implements OAuth2TokenValidator<Jwt> {
 			Long idUsuario = Long.valueOf(jwt.getSubject());
 			PerfilUsuario perfil = PerfilUsuario.valueOf(jwt.getClaimAsString("perfil"));
 			String identificadorToken = jwt.getId();
+			Number versaoAutenticacao = jwt.getClaim("versaoAutenticacao");
+			Usuario usuario = usuarioRepository.findByIdAndAtivoTrue(idUsuario).orElse(null);
 
 			if (identificadorToken == null
+					|| versaoAutenticacao == null
 					|| tokenRevogadoService.estaRevogado(identificadorToken)
-					|| usuarioRepository.findByIdAndAtivoTrue(idUsuario)
-							.filter(usuario -> usuario.getPerfil() == perfil)
-							.isEmpty()) {
+					|| usuario == null
+					|| usuario.getPerfil() != perfil
+					|| usuario.getVersaoAutenticacao() != versaoAutenticacao.longValue()) {
 				return OAuth2TokenValidatorResult.failure(TOKEN_INVALIDO);
 			}
 

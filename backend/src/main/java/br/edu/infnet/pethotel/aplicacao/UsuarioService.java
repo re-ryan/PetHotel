@@ -26,6 +26,15 @@ public class UsuarioService {
 
 	@Transactional
 	public Usuario cadastrarTutor(String nome, String email, String senha) {
+		return cadastrar(nome, email, senha, PerfilUsuario.TUTOR);
+	}
+
+	@Transactional
+	public Usuario cadastrarAnfitriao(String nome, String email, String senha) {
+		return cadastrar(nome, email, senha, PerfilUsuario.ANFITRIAO);
+	}
+
+	private Usuario cadastrar(String nome, String email, String senha, PerfilUsuario perfil) {
 		String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
 
 		if (usuarioRepository.existsByEmailIgnoreCase(emailNormalizado)) {
@@ -36,7 +45,7 @@ public class UsuarioService {
 				nome.trim(),
 				emailNormalizado,
 				passwordEncoder.encode(senha),
-				PerfilUsuario.TUTOR);
+				perfil);
 
 		return usuarioRepository.save(usuario);
 	}
@@ -96,9 +105,35 @@ public class UsuarioService {
 		}
 	}
 
+	@Transactional
+	public Usuario atualizarAnfitriao(Long id, String nome, String email) {
+		Usuario anfitriao = buscarPorPerfil(id, PerfilUsuario.ANFITRIAO, "o usuário anfitrião");
+		String emailNormalizado = email.trim().toLowerCase(Locale.ROOT);
+
+		if (usuarioRepository.existsByEmailIgnoreCaseAndIdNot(emailNormalizado, id)) {
+			throw new EmailJaCadastradoException(emailNormalizado);
+		}
+
+		anfitriao.atualizarDados(nome.trim(), emailNormalizado);
+		return anfitriao;
+	}
+
+	@Transactional
+	public Usuario alterarAtivacaoAnfitriao(Long id, boolean ativo) {
+		Usuario anfitriao = buscarPorPerfil(id, PerfilUsuario.ANFITRIAO, "o usuário anfitrião");
+		anfitriao.alterarAtivacao(ativo);
+		return anfitriao;
+	}
+
 	private Usuario buscarTutorAtivo(Long id) {
 		return usuarioRepository.findByIdAndAtivoTrue(id)
 				.filter(usuario -> usuario.getPerfil() == PerfilUsuario.TUTOR)
 				.orElseThrow(() -> new RecursoNaoEncontradoException("o tutor", id));
+	}
+
+	private Usuario buscarPorPerfil(Long id, PerfilUsuario perfil, String descricao) {
+		return usuarioRepository.findById(id)
+				.filter(usuario -> usuario.getPerfil() == perfil)
+				.orElseThrow(() -> new RecursoNaoEncontradoException(descricao, id));
 	}
 }

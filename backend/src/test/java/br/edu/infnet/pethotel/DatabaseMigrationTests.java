@@ -51,12 +51,12 @@ class DatabaseMigrationTests {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void deveAplicarAsCincoMigracoesDoFlyway() {
+	void deveAplicarAsSeisMigracoesDoFlyway() {
 		Integer quantidade = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM tb_flyway_schema_history WHERE version IS NOT NULL AND success = TRUE",
 				Integer.class);
 
-		assertEquals(5, quantidade);
+		assertEquals(6, quantidade);
 	}
 
 	@Test

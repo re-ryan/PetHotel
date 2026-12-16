@@ -31,6 +31,7 @@ public class TokenJwtService {
 				.expiresAt(emitidoEm.plus(jwtProperties.duracao()))
 				.id(UUID.randomUUID().toString())
 				.claim("perfil", usuario.perfil().name())
+				.claim("versaoAutenticacao", usuario.versaoAutenticacao())
 				.build();
 		JwsHeader cabecalho = JwsHeader.with(MacAlgorithm.HS256).build();
 

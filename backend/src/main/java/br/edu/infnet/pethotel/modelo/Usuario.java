@@ -38,6 +38,9 @@ public class Usuario {
 	@Column(nullable = false)
 	private boolean ativo = true;
 
+	@Column(name = "versao_autenticacao", nullable = false)
+	private long versaoAutenticacao;
+
 	@Column(name = "criado_em", nullable = false, updatable = false)
 	private LocalDateTime criadoEm;
 
@@ -60,7 +63,14 @@ public class Usuario {
 	}
 
 	public void inativar() {
-		ativo = false;
+		alterarAtivacao(false);
+	}
+
+	public void alterarAtivacao(boolean ativo) {
+		if (this.ativo != ativo) {
+			this.ativo = ativo;
+			versaoAutenticacao++;
+		}
 	}
 
 	@PrePersist
@@ -97,6 +107,10 @@ public class Usuario {
 
 	public boolean isAtivo() {
 		return ativo;
+	}
+
+	public long getVersaoAutenticacao() {
+		return versaoAutenticacao;
 	}
 
 	public LocalDateTime getCriadoEm() {

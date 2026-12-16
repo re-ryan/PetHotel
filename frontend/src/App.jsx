@@ -3,6 +3,7 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.jsx'
 import Icon from './components/Icon.jsx'
 import LoginDialog from './components/LoginDialog.jsx'
 import {
@@ -71,6 +72,7 @@ function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
+  const [administracaoAberta, setAdministracaoAberta] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -119,6 +121,7 @@ function App() {
     try {
       await logout()
       setCadastroAberto(false)
+      setAdministracaoAberta(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -157,9 +160,14 @@ function App() {
                 <button
                   className="session-trigger"
                   type="button"
-                  onClick={() => sessao.usuario.perfil === 'TUTOR' && setCadastroAberto(true)}
-                  disabled={sessao.usuario.perfil !== 'TUTOR'}
-                  title={sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Usuário autenticado'}
+                  onClick={() => {
+                    if (sessao.usuario.perfil === 'TUTOR') setCadastroAberto(true)
+                    if (sessao.usuario.perfil === 'ADMIN') setAdministracaoAberta(true)
+                  }}
+                  disabled={sessao.usuario.perfil === 'ANFITRIAO'}
+                  title={sessao.usuario.perfil === 'ADMIN'
+                    ? 'Administrar anfitriões'
+                    : sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Usuário autenticado'}
                 >
                   <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
                   <strong>{sessao.usuario.nome}</strong>
@@ -259,6 +267,9 @@ function App() {
             setSessao({ estado: 'anonima', usuario: null })
           }}
         />
+      )}
+      {administracaoAberta && (
+        <GerenciarAnfitrioesDialog onFechar={() => setAdministracaoAberta(false)} />
       )}
     </div>
   )

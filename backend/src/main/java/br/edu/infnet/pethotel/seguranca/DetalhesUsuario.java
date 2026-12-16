@@ -15,7 +15,8 @@ public record DetalhesUsuario(
 		String nome,
 		String email,
 		String senhaHash,
-		PerfilUsuario perfil) implements UserDetails {
+		PerfilUsuario perfil,
+		long versaoAutenticacao) implements UserDetails {
 
 	public static DetalhesUsuario de(Usuario usuario) {
 		return new DetalhesUsuario(
@@ -23,7 +24,8 @@ public record DetalhesUsuario(
 				usuario.getNome(),
 				usuario.getEmail(),
 				usuario.getSenhaHash(),
-				usuario.getPerfil());
+				usuario.getPerfil(),
+				usuario.getVersaoAutenticacao());
 	}
 
 	@Override

@@ -53,6 +53,34 @@ public class Anfitriao {
 	protected Anfitriao() {
 	}
 
+	public Anfitriao(
+			Usuario usuario,
+			String nomePublico,
+			TipoAnfitriao tipo,
+			String telefone,
+			String descricao) {
+		this.usuario = usuario;
+		this.nomePublico = nomePublico;
+		this.tipo = tipo;
+		this.telefone = telefone;
+		this.descricao = descricao;
+	}
+
+	public void atualizarDados(
+			String nomePublico,
+			TipoAnfitriao tipo,
+			String telefone,
+			String descricao) {
+		this.nomePublico = nomePublico;
+		this.tipo = tipo;
+		this.telefone = telefone;
+		this.descricao = descricao;
+	}
+
+	public void alterarAtivacao(boolean ativo) {
+		this.ativo = ativo;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();
