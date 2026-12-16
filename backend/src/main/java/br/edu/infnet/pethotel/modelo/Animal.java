@@ -70,6 +70,59 @@ public class Animal {
 	protected Animal() {
 	}
 
+	public Animal(
+			Usuario tutor,
+			Especie especie,
+			String nome,
+			String raca,
+			LocalDate dataNascimento,
+			BigDecimal pesoKg,
+			String restricoesAlimentares,
+			String necessidadesEspeciais,
+			String medicamentos,
+			String instrucoesCuidado,
+			String observacoes) {
+		this.tutor = tutor;
+		atualizarDados(
+				especie,
+				nome,
+				raca,
+				dataNascimento,
+				pesoKg,
+				restricoesAlimentares,
+				necessidadesEspeciais,
+				medicamentos,
+				instrucoesCuidado,
+				observacoes);
+	}
+
+	public void atualizarDados(
+			Especie especie,
+			String nome,
+			String raca,
+			LocalDate dataNascimento,
+			BigDecimal pesoKg,
+			String restricoesAlimentares,
+			String necessidadesEspeciais,
+			String medicamentos,
+			String instrucoesCuidado,
+			String observacoes) {
+		this.especie = especie;
+		this.nome = nome;
+		this.raca = raca;
+		this.dataNascimento = dataNascimento;
+		this.pesoKg = pesoKg;
+		this.restricoesAlimentares = restricoesAlimentares;
+		this.necessidadesEspeciais = necessidadesEspeciais;
+		this.medicamentos = medicamentos;
+		this.instrucoesCuidado = instrucoesCuidado;
+		this.observacoes = observacoes;
+	}
+
+	public void alterarAtivacao(boolean ativo) {
+		this.ativo = ativo;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();

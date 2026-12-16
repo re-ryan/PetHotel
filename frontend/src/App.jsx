@@ -3,6 +3,7 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import GerenciarAnimaisDialog from './components/GerenciarAnimaisDialog.jsx'
 import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.jsx'
 import Icon from './components/Icon.jsx'
 import LoginDialog from './components/LoginDialog.jsx'
@@ -73,6 +74,7 @@ function App() {
   const [loginAberto, setLoginAberto] = useState(false)
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [administracaoAberta, setAdministracaoAberta] = useState(false)
+  const [animaisAbertos, setAnimaisAbertos] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -122,6 +124,7 @@ function App() {
       await logout()
       setCadastroAberto(false)
       setAdministracaoAberta(false)
+      setAnimaisAbertos(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -172,6 +175,15 @@ function App() {
                   <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
                   <strong>{sessao.usuario.nome}</strong>
                 </button>
+                {sessao.usuario.perfil === 'TUTOR' && (
+                  <button
+                    className="workspace-trigger"
+                    type="button"
+                    onClick={() => setAnimaisAbertos(true)}
+                  >
+                    Meus animais
+                  </button>
+                )}
                 <button
                   className="logout-trigger"
                   type="button"
@@ -270,6 +282,9 @@ function App() {
       )}
       {administracaoAberta && (
         <GerenciarAnfitrioesDialog onFechar={() => setAdministracaoAberta(false)} />
+      )}
+      {animaisAbertos && (
+        <GerenciarAnimaisDialog onFechar={() => setAnimaisAbertos(false)} />
       )}
     </div>
   )

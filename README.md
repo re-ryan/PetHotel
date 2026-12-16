@@ -27,6 +27,8 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - provisionamento opcional e idempotente do primeiro administrador por variáveis de ambiente;
 - cadastro, consulta, edição, ativação e inativação de anfitriões exclusivamente pela administração;
 - invalidação de JWTs anteriores quando uma conta de anfitrião é ativada ou inativada;
+- cadastro, consulta, edição, inativação e reativação dos animais pelo próprio tutor;
+- isolamento dos animais por propriedade, derivando o tutor do JWT sem aceitar seu identificador no corpo da requisição;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -37,7 +39,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - deploy em AWS Lightsail com Ubuntu 24.04;
 - proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
-O fluxo funcional de anúncios, animais e reservas permanece para as próximas entregas do MVP.
+O fluxo funcional de anúncios e reservas permanece para as próximas entregas do MVP.
 
 ## Tecnologias
 
@@ -248,6 +250,20 @@ Todos os endpoints exigem autenticação com perfil `ADMIN`; as operações mut�
 
 Depois do login administrativo, o botão de perfil abre a tela para listar, cadastrar, editar, ativar e inativar anfitriões contratados. O cadastro público continua criando exclusivamente tutores.
 
+### Animais do tutor
+
+```text
+GET  http://localhost:8080/api/animais
+GET  http://localhost:8080/api/animais/{id}
+POST http://localhost:8080/api/animais
+PUT  http://localhost:8080/api/animais/{id}
+PUT  http://localhost:8080/api/animais/{id}/ativacao
+```
+
+Todos os endpoints exigem autenticação com perfil `TUTOR`; as operações mutáveis também exigem CSRF. A API obtém o identificador do tutor pelo JWT e não aceita `idTutor` no corpo. Listagem, consulta, edição e alteração de situação filtram simultaneamente pelo animal e pelo tutor autenticado, evitando acesso aos animais de outra conta. O cadastro exige nome e uma espécie ativa; data de nascimento, peso, raça, restrições, necessidades, medicamentos, instruções e observações são opcionais e validados.
+
+Depois do login, o botão **“Meus animais”** abre a tela de manutenção. A inativação é lógica: o registro permanece no histórico e pode ser reativado para reservas futuras.
+
 ## Verificação da integração
 
 Com os dois projetos em execução:
@@ -258,6 +274,7 @@ Com os dois projetos em execução:
 - o cabeçalho identifica o perfil e o nome do usuário autenticado;
 - o botão **“Sair”** revoga o JWT no backend antes de limpar a interface;
 - o tutor autenticado pode editar nome e e-mail ou desativar a própria conta mediante confirmação;
+- o tutor autenticado pode cadastrar, consultar, editar, inativar e reativar somente os próprios animais;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -269,7 +286,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 39 testes automatizados.
+O conjunto atual possui 45 testes automatizados.
 
 ### Frontend
 
@@ -280,7 +297,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 31 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 37 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -295,6 +312,7 @@ O conjunto atual possui 31 testes automatizados, além das verificações de lin
 - revogar tokens no logout sem depender apenas da remoção do cookie no cliente;
 - manter autenticação stateless e, ao mesmo tempo, consultar a situação atual do usuário para rejeitar contas inativas;
 - aplicar permissões diferentes para administração, anfitrião e tutor, incluindo a propriedade do cadastro;
+- garantir que o tutor seja sempre derivado do JWT nas operações de animais e que recursos de outras contas não sejam enumerados;
 - permitir a criação segura do primeiro administrador sem versionar uma senha padrão;
 - distinguir falhas de rede, respostas HTTP sem sucesso e respostas fora do contrato.
 
