@@ -4,7 +4,7 @@ Plataforma acadêmica que conecta tutores a hotéis, creches e pet sitters, dese
 
 ## Estado atual
 
-O projeto está na **Etapa 6 — Implantação, containers e deploy do frontend**. As etapas obrigatórias anteriores foram concluídas e preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca` e `etapa-5-melhorias-jwt`. A containerização local da Etapa 6 está pronta; a etapa permanecerá em andamento até a validação do ambiente público. Até o momento foram implementados:
+O projeto está na **Etapa 6 — Implantação, containers e deploy do frontend**. As etapas obrigatórias anteriores foram concluídas e preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca` e `etapa-5-melhorias-jwt`. A containerização e a implantação pública da Etapa 6 estão concluídas; a tag da etapa será criada após a auditoria final. Foram implementados:
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
@@ -31,7 +31,9 @@ O projeto está na **Etapa 6 — Implantação, containers e deploy do frontend*
 - imagens Docker separadas para frontend e backend, executadas sem privilégios de superusuário;
 - ambiente Docker Compose com React/Nginx, Spring Boot e PostgreSQL;
 - proxy reverso do Nginx para manter frontend e API na mesma origem;
-- volume persistente para os dados do PostgreSQL e healthchecks dos três serviços.
+- volume persistente para os dados do PostgreSQL e healthchecks dos três serviços;
+- deploy em AWS Lightsail com Ubuntu 24.04;
+- proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
 O fluxo funcional de anúncios, animais e reservas permanece para as próximas entregas do MVP.
 
@@ -50,7 +52,9 @@ O fluxo funcional de anúncios, animais e reservas permanece para as próximas e
 - Vite;
 - Node.js e npm;
 - Docker e Docker Compose;
-- Nginx.
+- Nginx;
+- Caddy;
+- AWS Lightsail.
 
 ## Estrutura
 
@@ -59,6 +63,8 @@ O fluxo funcional de anúncios, animais e reservas permanece para as próximas e
 ├── backend/       API REST Spring Boot e sua imagem Docker
 ├── frontend/      aplicação React, Nginx e sua imagem Docker
 ├── compose.yaml   orquestração local dos três serviços
+├── compose.prod.yaml  proxy HTTPS adicional do ambiente público
+├── Caddyfile      proxy reverso, TLS automático e HSTS
 └── .env.example   exemplo das variáveis necessárias
 ```
 
@@ -278,5 +284,29 @@ O conjunto atual possui 25 testes automatizados, além das verificações de lin
 
 ## Deploy
 
-A estratégia da Etapa 6 utiliza as mesmas três imagens do ambiente local em uma instância AWS EC2: Nginx como único ponto público, backend e PostgreSQL na rede interna. A containerização e a validação local estão concluídas; o endereço público, o HTTPS e a configuração definitiva do cookie `Secure` serão documentados após a implantação na AWS.
+O ambiente público está disponível em:
+
+<https://pethotel.77-112-89-13.sslip.io/>
+
+A implantação utiliza uma instância AWS Lightsail `small_3_0` em `us-east-2`, com Ubuntu 24.04, Docker e 2 GB de swap para apoiar o build. Os serviços React/Nginx, Spring Boot e PostgreSQL são executados pelo Compose; Caddy é o único ponto público nas portas 80 e 443. O backend e o PostgreSQL permanecem somente na rede interna, e a publicação auxiliar do frontend é vinculada ao endereço de loopback por padrão.
+
+O domínio de teste usa o DNS curinga gratuito `sslip.io`. Caddy redireciona HTTP para HTTPS, obtém e renova o certificado TLS automaticamente e acrescenta HSTS. Em produção com domínio próprio, basta substituir `PETHOTEL_DOMAIN`.
+
+Para reproduzir o ambiente público, configure no `.env`:
+
+```dotenv
+PETHOTEL_BIND_ADDRESS=127.0.0.1
+PETHOTEL_HTTP_PORT=8088
+PETHOTEL_DOMAIN=pethotel.example.com
+PETHOTEL_COOKIE_SEGURO=true
+```
+
+Depois, execute:
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+docker compose -f compose.yaml -f compose.prod.yaml ps
+```
+
+O firewall do provedor deve publicar apenas HTTP e HTTPS para a internet. O acesso SSH deve ser restringido aos endereços administrativos autorizados; as portas do backend, PostgreSQL e `8088` não devem ser expostas publicamente. Os segredos de banco e JWT permanecem exclusivamente no `.env` do servidor, com permissão restrita, e nunca devem ser versionados.
 
