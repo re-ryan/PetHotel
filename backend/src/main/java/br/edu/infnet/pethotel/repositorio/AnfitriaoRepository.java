@@ -16,4 +16,7 @@ public interface AnfitriaoRepository extends JpaRepository<Anfitriao, Long> {
 	@Override
 	@EntityGraph(attributePaths = "usuario")
 	Optional<Anfitriao> findById(Long id);
+
+	@EntityGraph(attributePaths = "usuario")
+	Optional<Anfitriao> findByUsuarioIdAndAtivoTrue(Long idUsuario);
 }

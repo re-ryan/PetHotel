@@ -78,6 +78,56 @@ public class Anuncio {
 	protected Anuncio() {
 	}
 
+	public Anuncio(
+			Anfitriao anfitriao,
+			String nome,
+			String descricao,
+			TipoServico tipoServico,
+			String cidade,
+			String estado,
+			int capacidadeMaxima,
+			BigDecimal valorDiaria,
+			Set<Especie> especiesAceitas) {
+		this.anfitriao = anfitriao;
+		atualizarDados(
+				nome,
+				descricao,
+				tipoServico,
+				cidade,
+				estado,
+				capacidadeMaxima,
+				valorDiaria,
+				especiesAceitas);
+	}
+
+	public void atualizarDados(
+			String nome,
+			String descricao,
+			TipoServico tipoServico,
+			String cidade,
+			String estado,
+			int capacidadeMaxima,
+			BigDecimal valorDiaria,
+			Set<Especie> especiesAceitas) {
+		this.nome = nome;
+		this.descricao = descricao;
+		this.tipoServico = tipoServico;
+		this.cidade = cidade;
+		this.estado = estado;
+		this.capacidadeMaxima = capacidadeMaxima;
+		this.valorDiaria = valorDiaria;
+		this.especiesAceitas.clear();
+		this.especiesAceitas.addAll(especiesAceitas);
+	}
+
+	public void alterarDisponibilidade(boolean disponivel) {
+		this.disponivel = disponivel;
+	}
+
+	public void alterarAtivacao(boolean ativo) {
+		this.ativo = ativo;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();

@@ -29,6 +29,8 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - invalidação de JWTs anteriores quando uma conta de anfitrião é ativada ou inativada;
 - cadastro, consulta, edição, inativação e reativação dos animais pelo próprio tutor;
 - isolamento dos animais por propriedade, derivando o tutor do JWT sem aceitar seu identificador no corpo da requisição;
+- cadastro, consulta, edição, ativação e controle de disponibilidade dos anúncios pelo próprio anfitrião;
+- associação dos anúncios a espécies ativas, com valor da diária por animal e isolamento pelo anfitrião derivado do JWT;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -39,7 +41,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - deploy em AWS Lightsail com Ubuntu 24.04;
 - proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
-O fluxo funcional de anúncios e reservas permanece para as próximas entregas do MVP.
+O fluxo funcional de fotografias, catálogo para tutores e reservas permanece para as próximas entregas do MVP.
 
 ## Tecnologias
 
@@ -264,6 +266,21 @@ Todos os endpoints exigem autenticação com perfil `TUTOR`; as operações mut�
 
 Depois do login, o botão **“Meus animais”** abre a tela de manutenção. A inativação é lógica: o registro permanece no histórico e pode ser reativado para reservas futuras.
 
+### Anúncios do anfitrião
+
+```text
+GET  http://localhost:8080/api/anuncios
+GET  http://localhost:8080/api/anuncios/{id}
+POST http://localhost:8080/api/anuncios
+PUT  http://localhost:8080/api/anuncios/{id}
+PUT  http://localhost:8080/api/anuncios/{id}/disponibilidade
+PUT  http://localhost:8080/api/anuncios/{id}/ativacao
+```
+
+Todos os endpoints exigem autenticação com perfil `ANFITRIAO`; as operações mutáveis também exigem CSRF. A API deriva o anfitrião do JWT e não recebe `idAnfitriao` no corpo. Listagem, consulta e alterações combinam o identificador do anúncio com o usuário autenticado, de modo que um anfitrião não consulta nem modifica anúncios alheios. O cadastro exige nome, descrição, tipo do serviço, cidade, sigla do estado, capacidade positiva, valor da diária por animal e ao menos uma espécie ativa.
+
+Depois do login, o botão **“Meus anúncios”** abre a tela de manutenção. Publicação (`ativo`) e recebimento de novas solicitações (`disponivel`) são controles independentes; inativar não exclui o registro, preservando o histórico necessário às reservas futuras.
+
 ## Verificação da integração
 
 Com os dois projetos em execução:
@@ -275,6 +292,7 @@ Com os dois projetos em execução:
 - o botão **“Sair”** revoga o JWT no backend antes de limpar a interface;
 - o tutor autenticado pode editar nome e e-mail ou desativar a própria conta mediante confirmação;
 - o tutor autenticado pode cadastrar, consultar, editar, inativar e reativar somente os próprios animais;
+- o anfitrião autenticado pode cadastrar, consultar, editar, pausar, reabrir, inativar e reativar somente os próprios anúncios;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -286,7 +304,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 45 testes automatizados.
+O conjunto atual possui 51 testes automatizados.
 
 ### Frontend
 
@@ -297,7 +315,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 37 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 44 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -313,6 +331,8 @@ O conjunto atual possui 37 testes automatizados, além das verificações de lin
 - manter autenticação stateless e, ao mesmo tempo, consultar a situação atual do usuário para rejeitar contas inativas;
 - aplicar permissões diferentes para administração, anfitrião e tutor, incluindo a propriedade do cadastro;
 - garantir que o tutor seja sempre derivado do JWT nas operações de animais e que recursos de outras contas não sejam enumerados;
+- garantir que o anfitrião seja sempre derivado do JWT nas operações de anúncios e separar publicação de disponibilidade;
+- validar em conjunto as espécies aceitas, a capacidade e o valor diário sem antecipar as regras temporais das reservas;
 - permitir a criação segura do primeiro administrador sem versionar uma senha padrão;
 - distinguir falhas de rede, respostas HTTP sem sucesso e respostas fora do contrato.
 

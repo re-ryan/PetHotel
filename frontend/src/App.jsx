@@ -4,6 +4,7 @@ import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
 import GerenciarAnimaisDialog from './components/GerenciarAnimaisDialog.jsx'
+import GerenciarAnunciosDialog from './components/GerenciarAnunciosDialog.jsx'
 import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.jsx'
 import Icon from './components/Icon.jsx'
 import LoginDialog from './components/LoginDialog.jsx'
@@ -75,6 +76,7 @@ function App() {
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [administracaoAberta, setAdministracaoAberta] = useState(false)
   const [animaisAbertos, setAnimaisAbertos] = useState(false)
+  const [anunciosAbertos, setAnunciosAbertos] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -125,6 +127,7 @@ function App() {
       setCadastroAberto(false)
       setAdministracaoAberta(false)
       setAnimaisAbertos(false)
+      setAnunciosAbertos(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -182,6 +185,15 @@ function App() {
                     onClick={() => setAnimaisAbertos(true)}
                   >
                     Meus animais
+                  </button>
+                )}
+                {sessao.usuario.perfil === 'ANFITRIAO' && (
+                  <button
+                    className="workspace-trigger"
+                    type="button"
+                    onClick={() => setAnunciosAbertos(true)}
+                  >
+                    Meus anúncios
                   </button>
                 )}
                 <button
@@ -285,6 +297,9 @@ function App() {
       )}
       {animaisAbertos && (
         <GerenciarAnimaisDialog onFechar={() => setAnimaisAbertos(false)} />
+      )}
+      {anunciosAbertos && (
+        <GerenciarAnunciosDialog onFechar={() => setAnunciosAbertos(false)} />
       )}
     </div>
   )
