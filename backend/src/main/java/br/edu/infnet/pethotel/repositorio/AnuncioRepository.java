@@ -49,4 +49,8 @@ public interface AnuncioRepository extends JpaRepository<Anuncio, Long> {
 			  and a.anfitriao.usuario.ativo = true
 			""")
 	Optional<Anuncio> buscarNoCatalogo(@Param("id") Long id);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select a from Anuncio a where a.id = :id")
+	Optional<Anuncio> buscarParaReserva(@Param("id") Long id);
 }

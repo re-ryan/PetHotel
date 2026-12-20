@@ -11,10 +11,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import br.edu.infnet.pethotel.aplicacao.excecao.CredenciaisInvalidasException;
+import br.edu.infnet.pethotel.aplicacao.excecao.DisponibilidadeReservaException;
 import br.edu.infnet.pethotel.aplicacao.excecao.EmailJaCadastradoException;
 import br.edu.infnet.pethotel.aplicacao.excecao.ImagemAnuncioInvalidaException;
 import br.edu.infnet.pethotel.aplicacao.excecao.LimiteFotosAnuncioException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
+import br.edu.infnet.pethotel.aplicacao.excecao.SolicitacaoReservaInvalidaException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -63,6 +65,26 @@ public class ApiExceptionHandler {
 				HttpStatus.CONTENT_TOO_LARGE,
 				"Fotografia muito grande",
 				"A fotografia deve possuir no máximo 1 MB.",
+				Map.of());
+	}
+
+	@ExceptionHandler(SolicitacaoReservaInvalidaException.class)
+	public ResponseEntity<ErroResponse> tratarSolicitacaoReservaInvalida(
+			SolicitacaoReservaInvalidaException exception) {
+		return resposta(
+				HttpStatus.BAD_REQUEST,
+				"Solicitação de reserva inválida",
+				exception.getMessage(),
+				Map.of());
+	}
+
+	@ExceptionHandler(DisponibilidadeReservaException.class)
+	public ResponseEntity<ErroResponse> tratarDisponibilidadeReserva(
+			DisponibilidadeReservaException exception) {
+		return resposta(
+				HttpStatus.CONFLICT,
+				"Período indisponível",
+				exception.getMessage(),
 				Map.of());
 	}
 

@@ -34,6 +34,13 @@ public class ReservaAnimal {
 	protected ReservaAnimal() {
 	}
 
+	public ReservaAnimal(Reserva reserva, Animal animal, BigDecimal valorDiaria) {
+		this.chave = new ReservaAnimalChave(reserva.getId(), animal.getId());
+		this.reserva = reserva;
+		this.animal = animal;
+		this.valorDiaria = valorDiaria;
+	}
+
 	public ReservaAnimalChave getChave() {
 		return chave;
 	}

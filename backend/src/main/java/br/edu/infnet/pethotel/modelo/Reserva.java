@@ -69,6 +69,25 @@ public class Reserva {
 	protected Reserva() {
 	}
 
+	public Reserva(
+			Anuncio anuncio,
+			Usuario tutor,
+			LocalDate dataEntrada,
+			LocalDate dataSaida,
+			BigDecimal valorTotal) {
+		this.anuncio = anuncio;
+		this.tutor = tutor;
+		this.dataEntrada = dataEntrada;
+		this.dataSaida = dataSaida;
+		this.valorTotal = valorTotal;
+	}
+
+	public ReservaAnimal adicionarAnimal(Animal animal, BigDecimal valorDiaria) {
+		ReservaAnimal reservaAnimal = new ReservaAnimal(this, animal, valorDiaria);
+		animais.add(reservaAnimal);
+		return reservaAnimal;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();

@@ -9,6 +9,7 @@ import GerenciarAnunciosDialog from './components/GerenciarAnunciosDialog.jsx'
 import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.jsx'
 import Icon from './components/Icon.jsx'
 import LoginDialog from './components/LoginDialog.jsx'
+import MinhasReservasDialog from './components/MinhasReservasDialog.jsx'
 import {
   AutenticacaoServiceError,
   consultarUsuarioAtual,
@@ -79,6 +80,7 @@ function App() {
   const [animaisAbertos, setAnimaisAbertos] = useState(false)
   const [anunciosAbertos, setAnunciosAbertos] = useState(false)
   const [catalogoAberto, setCatalogoAberto] = useState(false)
+  const [reservasAbertas, setReservasAbertas] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -130,7 +132,8 @@ function App() {
       setAdministracaoAberta(false)
       setAnimaisAbertos(false)
       setAnunciosAbertos(false)
-    setCatalogoAberto(false)
+      setCatalogoAberto(false)
+      setReservasAbertas(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -182,22 +185,29 @@ function App() {
                   <strong>{sessao.usuario.nome}</strong>
                 </button>
                 {sessao.usuario.perfil === 'TUTOR' && (
-          <>
-            <button
-              className="workspace-trigger"
-              type="button"
-              onClick={() => setCatalogoAberto(true)}
-            >
-              Explorar
-            </button>
-            <button
-              className="workspace-trigger"
-              type="button"
-              onClick={() => setAnimaisAbertos(true)}
-            >
-              Meus animais
-            </button>
-          </>
+                  <>
+                    <button
+                      className="workspace-trigger"
+                      type="button"
+                      onClick={() => setCatalogoAberto(true)}
+                    >
+                      Explorar
+                    </button>
+                    <button
+                      className="workspace-trigger"
+                      type="button"
+                      onClick={() => setAnimaisAbertos(true)}
+                    >
+                      Meus animais
+                    </button>
+                    <button
+                      className="workspace-trigger"
+                      type="button"
+                      onClick={() => setReservasAbertas(true)}
+                    >
+                      Minhas reservas
+                    </button>
+                  </>
                 )}
                 {sessao.usuario.perfil === 'ANFITRIAO' && (
                   <button
@@ -313,9 +323,18 @@ function App() {
       {anunciosAbertos && (
         <GerenciarAnunciosDialog onFechar={() => setAnunciosAbertos(false)} />
       )}
-  {catalogoAberto && (
-    <CatalogoDialog onFechar={() => setCatalogoAberto(false)} />
-  )}
+      {catalogoAberto && (
+        <CatalogoDialog
+          onFechar={() => setCatalogoAberto(false)}
+          onGerenciarAnimais={() => {
+            setCatalogoAberto(false)
+            setAnimaisAbertos(true)
+          }}
+        />
+      )}
+      {reservasAbertas && (
+        <MinhasReservasDialog onFechar={() => setReservasAbertas(false)} />
+      )}
     </div>
   )
 }

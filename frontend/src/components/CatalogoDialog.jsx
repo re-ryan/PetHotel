@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
+  AnimalServiceError,
+  listarAnimais,
+} from '../services/animalService.js'
+import {
   CatalogoServiceError,
   listarCatalogo,
 } from '../services/catalogoService.js'
+import SolicitarReservaDialog from './SolicitarReservaDialog.jsx'
 
 const ROTULOS_SERVICO = {
   HOTEL: 'Hotel',
@@ -15,8 +20,10 @@ const FORMATADOR_MOEDA = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 })
 
-function CatalogoDialog({ onFechar }) {
+function CatalogoDialog({ onFechar, onGerenciarAnimais }) {
   const [anuncios, setAnuncios] = useState([])
+  const [animais, setAnimais] = useState([])
+  const [anuncioSelecionado, setAnuncioSelecionado] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -25,30 +32,43 @@ function CatalogoDialog({ onFechar }) {
     const overflowAnterior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
-    listarCatalogo({ signal: controller.signal })
-      .then(setAnuncios)
+    Promise.all([
+      listarCatalogo({ signal: controller.signal }),
+      listarAnimais({ signal: controller.signal }),
+    ])
+      .then(([anunciosRecebidos, animaisRecebidos]) => {
+        setAnuncios(anunciosRecebidos)
+        setAnimais(animaisRecebidos)
+      })
       .catch((falha) => {
         if (falha?.name !== 'AbortError') {
-          setErro(falha instanceof CatalogoServiceError
+          setErro(falha instanceof CatalogoServiceError || falha instanceof AnimalServiceError
             ? falha.message
-            : 'Não foi possível carregar os anúncios.')
+            : 'Não foi possível carregar os anúncios e seus animais.')
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setCarregando(false)
       })
 
-    const fecharComEscape = (evento) => {
-      if (evento.key === 'Escape') onFechar()
-    }
-    document.addEventListener('keydown', fecharComEscape)
-
     return () => {
       controller.abort()
       document.body.style.overflow = overflowAnterior
-      document.removeEventListener('keydown', fecharComEscape)
     }
   }, [onFechar])
+
+  useEffect(() => {
+    const fecharComEscape = (evento) => {
+      if (evento.key !== 'Escape') return
+      if (anuncioSelecionado) {
+        setAnuncioSelecionado(null)
+      } else {
+        onFechar()
+      }
+    }
+    document.addEventListener('keydown', fecharComEscape)
+    return () => document.removeEventListener('keydown', fecharComEscape)
+  }, [anuncioSelecionado, onFechar])
 
   return (
     <div
@@ -107,6 +127,14 @@ function CatalogoDialog({ onFechar }) {
                       <strong>{FORMATADOR_MOEDA.format(anuncio.valorDiaria)}</strong>
                       <span>por animal/dia · até {anuncio.capacidadeMaxima}</span>
                     </div>
+                    <button
+                      className="catalog-request"
+                      type="button"
+                      disabled={!anuncio.disponivel}
+                      onClick={() => setAnuncioSelecionado(anuncio)}
+                    >
+                      {anuncio.disponivel ? 'Solicitar reserva' : 'Indisponível'}
+                    </button>
                   </div>
                 </article>
               )
@@ -114,6 +142,14 @@ function CatalogoDialog({ onFechar }) {
           </div>
         </div>
       </section>
+      {anuncioSelecionado && (
+        <SolicitarReservaDialog
+          anuncio={anuncioSelecionado}
+          animais={animais}
+          onFechar={() => setAnuncioSelecionado(null)}
+          onGerenciarAnimais={onGerenciarAnimais}
+        />
+      )}
     </div>
   )
 }

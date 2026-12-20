@@ -35,6 +35,10 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - limite de 1 MB por fotografia, aceitando somente JPEG e PNG efetivamente decodificáveis;
 - normalização das fotografias no servidor, com redimensionamento, remoção de metadados e persistência protegida no PostgreSQL;
 - catálogo autenticado para tutores, exibindo somente anúncios ativos de contas e anfitriões ativos;
+- solicitação de reservas pelo tutor, selecionando período e seus animais ativos;
+- validação transacional de espécies aceitas, disponibilidade do anúncio, sobreposição dos animais e capacidade por período;
+- cálculo da reserva por diária e por animal, com congelamento do valor aplicado no momento da solicitação;
+- consulta isolada das próprias reservas pelo tutor, sem exposição das reservas de outras contas;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -45,7 +49,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - deploy em AWS Lightsail com Ubuntu 24.04;
 - proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
-O fluxo funcional de reservas permanece para as próximas entregas do MVP.
+As solicitações são criadas como `PENDENTE`. Confirmação, cancelamento, check-in, check-out e finalização permanecem para o próximo bloco do MVP.
 
 ## Tecnologias
 
@@ -298,7 +302,23 @@ GET http://localhost:8080/api/catalogo/anuncios/{id}
 GET http://localhost:8080/api/catalogo/fotos/{idFoto}
 ```
 
-Os endpoints exigem autenticação com perfil `TUTOR`. O catálogo inclui somente anúncios ativos cujo anfitrião e cuja conta estejam ativos; o controle `disponivel` informa se novas solicitações estão sendo aceitas, sem esconder o anúncio temporariamente pausado. A resposta publica apenas nome do anfitrião, cidade, estado, modalidades, espécies, capacidade, diária e fotografias, sem e-mail, telefone, endereço exato ou identificadores internos do proprietário. O botão **“Explorar”** abre o catálogo depois do login do tutor. Solicitações de reserva ainda não fazem parte deste bloco.
+Os endpoints exigem autenticação com perfil `TUTOR`. O catálogo inclui somente anúncios ativos cujo anfitrião e cuja conta estejam ativos; o controle `disponivel` informa se novas solicitações estão sendo aceitas, sem esconder o anúncio temporariamente pausado. A resposta publica apenas nome do anfitrião, cidade, estado, modalidades, espécies, capacidade, diária e fotografias, sem e-mail, telefone, endereço exato ou identificadores internos do proprietário. O botão **“Explorar”** abre o catálogo depois do login do tutor.
+
+### Reservas do tutor
+
+```text
+GET  http://localhost:8080/api/reservas
+GET  http://localhost:8080/api/reservas/{id}
+POST http://localhost:8080/api/reservas
+```
+
+Os três endpoints exigem perfil `TUTOR`, e a solicitação também exige CSRF. O tutor e a propriedade dos animais são derivados do JWT: o corpo recebe somente anúncio, entrada, saída e os identificadores dos animais selecionados. A consulta por identificador combina a reserva com o tutor autenticado e devolve `404` para recursos alheios.
+
+A entrada pode ser a data atual ou uma data futura, e a saída deve ser posterior. A saída é exclusiva no cálculo e na sobreposição: uma reserva que começa no dia em que outra termina é permitida. Reservas `PENDENTE`, `CONFIRMADA` e `EM_ANDAMENTO` ocupam capacidade; `CANCELADA` e `FINALIZADA` não ocupam. A capacidade é contabilizada por quantidade de animais, e o mesmo animal não pode possuir reservas ativas sobrepostas nem mesmo em anúncios diferentes.
+
+O valor total é calculado no servidor como quantidade de diárias × quantidade de animais × valor da diária do anúncio. O valor aplicado a cada animal é copiado para `tb_reserva_animais`, preservando a contratação mesmo que o anfitrião altere o anúncio depois. As linhas do anúncio e dos animais selecionados recebem bloqueio pessimista durante a validação, reduzindo o risco de duas solicitações concorrentes ultrapassarem a capacidade ou reservarem o mesmo animal.
+
+No frontend, **“Solicitar reserva”** abre a seleção de datas e animais compatíveis dentro do catálogo; **“Minhas reservas”** apresenta o histórico do tutor e o estado atual de cada solicitação. Este bloco não oferece ações de mudança de status.
 
 ## Verificação da integração
 
@@ -314,6 +334,8 @@ Com os dois projetos em execução:
 - o anfitrião autenticado pode cadastrar, consultar, editar, pausar, reabrir, inativar e reativar somente os próprios anúncios;
 - o anfitrião autenticado pode adicionar e remover somente as fotografias de seus próprios anúncios, respeitando cinco arquivos e 1 MB por fotografia;
 - o tutor autenticado pode abrir **“Explorar”** e consultar o catálogo real de anúncios ativos com suas fotografias;
+- o tutor pode solicitar uma reserva para seus animais compatíveis, respeitando disponibilidade, sobreposição e capacidade;
+- o tutor pode abrir **“Minhas reservas”** e consultar apenas as próprias solicitações com período, animais, diária congelada e total;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -325,7 +347,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 56 testes automatizados.
+O conjunto atual possui 63 testes automatizados.
 
 ### Frontend
 
@@ -336,7 +358,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 50 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 55 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -353,7 +375,9 @@ O conjunto atual possui 50 testes automatizados, além das verificações de lin
 - aplicar permissões diferentes para administração, anfitrião e tutor, incluindo a propriedade do cadastro;
 - garantir que o tutor seja sempre derivado do JWT nas operações de animais e que recursos de outras contas não sejam enumerados;
 - garantir que o anfitrião seja sempre derivado do JWT nas operações de anúncios e separar publicação de disponibilidade;
-- validar em conjunto as espécies aceitas, a capacidade e o valor diário sem antecipar as regras temporais das reservas;
+- validar em conjunto espécies aceitas, propriedade e situação dos animais, capacidade e sobreposição temporal;
+- serializar solicitações concorrentes pelo anúncio e pelos animais sem bloquear reservas independentes de forma global;
+- congelar a diária contratada por animal e manter o cálculo do total exclusivamente no servidor;
 - validar o conteúdo real das fotografias, limitar memória e armazenamento e remover metadados antes da persistência;
 - serializar uploads concorrentes do mesmo anúncio e reaproveitar corretamente posições liberadas após exclusões;
 - restringir o catálogo ao tutor e evitar a publicação de contato, endereço exato e identificadores internos do anfitrião;
