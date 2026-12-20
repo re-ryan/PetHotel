@@ -3,6 +3,7 @@ import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
+import CatalogoDialog from './components/CatalogoDialog.jsx'
 import GerenciarAnimaisDialog from './components/GerenciarAnimaisDialog.jsx'
 import GerenciarAnunciosDialog from './components/GerenciarAnunciosDialog.jsx'
 import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.jsx'
@@ -77,6 +78,7 @@ function App() {
   const [administracaoAberta, setAdministracaoAberta] = useState(false)
   const [animaisAbertos, setAnimaisAbertos] = useState(false)
   const [anunciosAbertos, setAnunciosAbertos] = useState(false)
+  const [catalogoAberto, setCatalogoAberto] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -128,6 +130,7 @@ function App() {
       setAdministracaoAberta(false)
       setAnimaisAbertos(false)
       setAnunciosAbertos(false)
+    setCatalogoAberto(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -179,13 +182,22 @@ function App() {
                   <strong>{sessao.usuario.nome}</strong>
                 </button>
                 {sessao.usuario.perfil === 'TUTOR' && (
-                  <button
-                    className="workspace-trigger"
-                    type="button"
-                    onClick={() => setAnimaisAbertos(true)}
-                  >
-                    Meus animais
-                  </button>
+          <>
+            <button
+              className="workspace-trigger"
+              type="button"
+              onClick={() => setCatalogoAberto(true)}
+            >
+              Explorar
+            </button>
+            <button
+              className="workspace-trigger"
+              type="button"
+              onClick={() => setAnimaisAbertos(true)}
+            >
+              Meus animais
+            </button>
+          </>
                 )}
                 {sessao.usuario.perfil === 'ANFITRIAO' && (
                   <button
@@ -301,6 +313,9 @@ function App() {
       {anunciosAbertos && (
         <GerenciarAnunciosDialog onFechar={() => setAnunciosAbertos(false)} />
       )}
+  {catalogoAberto && (
+    <CatalogoDialog onFechar={() => setCatalogoAberto(false)} />
+  )}
     </div>
   )
 }

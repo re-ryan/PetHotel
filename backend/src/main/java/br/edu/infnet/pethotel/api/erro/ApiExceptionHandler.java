@@ -8,9 +8,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import br.edu.infnet.pethotel.aplicacao.excecao.CredenciaisInvalidasException;
 import br.edu.infnet.pethotel.aplicacao.excecao.EmailJaCadastradoException;
+import br.edu.infnet.pethotel.aplicacao.excecao.ImagemAnuncioInvalidaException;
+import br.edu.infnet.pethotel.aplicacao.excecao.LimiteFotosAnuncioException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
 
 @RestControllerAdvice
@@ -42,6 +45,25 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(RecursoNaoEncontradoException.class)
 	public ResponseEntity<ErroResponse> tratarRecursoNaoEncontrado(RecursoNaoEncontradoException exception) {
 		return resposta(HttpStatus.NOT_FOUND, "Recurso não encontrado", exception.getMessage(), Map.of());
+	}
+
+	@ExceptionHandler(ImagemAnuncioInvalidaException.class)
+	public ResponseEntity<ErroResponse> tratarImagemInvalida(ImagemAnuncioInvalidaException exception) {
+		return resposta(HttpStatus.BAD_REQUEST, "Fotografia inválida", exception.getMessage(), Map.of());
+	}
+
+	@ExceptionHandler(LimiteFotosAnuncioException.class)
+	public ResponseEntity<ErroResponse> tratarLimiteFotos(LimiteFotosAnuncioException exception) {
+		return resposta(HttpStatus.CONFLICT, "Limite de fotografias", exception.getMessage(), Map.of());
+	}
+
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ResponseEntity<ErroResponse> tratarArquivoMuitoGrande(MaxUploadSizeExceededException exception) {
+		return resposta(
+				HttpStatus.CONTENT_TOO_LARGE,
+				"Fotografia muito grande",
+				"A fotografia deve possuir no máximo 1 MB.",
+				Map.of());
 	}
 
 	private ResponseEntity<ErroResponse> resposta(

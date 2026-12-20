@@ -45,6 +45,17 @@ public class AnuncioService {
 				.orElseThrow(() -> new RecursoNaoEncontradoException("o anúncio", id));
 	}
 
+	@Transactional(readOnly = true)
+	public List<Anuncio> listarCatalogo() {
+		return anuncioRepository.listarCatalogoAtivo();
+	}
+
+	@Transactional(readOnly = true)
+	public Anuncio buscarNoCatalogo(Long id) {
+		return anuncioRepository.buscarNoCatalogo(id)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("o anúncio", id));
+	}
+
 	@Transactional
 	public Anuncio cadastrar(
 			Long idUsuario,

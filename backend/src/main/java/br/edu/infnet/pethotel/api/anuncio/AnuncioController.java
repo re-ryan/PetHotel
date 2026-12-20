@@ -1,7 +1,11 @@
 package br.edu.infnet.pethotel.api.anuncio;
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,7 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import br.edu.infnet.pethotel.aplicacao.AnuncioService;
+import br.edu.infnet.pethotel.aplicacao.AnuncioFotoService;
 import br.edu.infnet.pethotel.modelo.Anuncio;
+import br.edu.infnet.pethotel.repositorio.FotoAnuncioResumo;
 import jakarta.validation.Valid;
 
 @RestController
@@ -26,16 +32,21 @@ import jakarta.validation.Valid;
 public class AnuncioController {
 
 	private final AnuncioService anuncioService;
+	private final AnuncioFotoService fotoService;
 
-	public AnuncioController(AnuncioService anuncioService) {
+	public AnuncioController(AnuncioService anuncioService, AnuncioFotoService fotoService) {
 		this.anuncioService = anuncioService;
+		this.fotoService = fotoService;
 	}
 
 	@GetMapping
 	public List<AnuncioResponse> listar(@AuthenticationPrincipal Jwt jwt) {
-		return anuncioService.listarDoAnfitriao(idUsuario(jwt))
-				.stream()
-				.map(AnuncioResponse::de)
+		List<Anuncio> anuncios = anuncioService.listarDoAnfitriao(idUsuario(jwt));
+		Map<Long, List<FotoAnuncioResponse>> fotos = fotosDoGerenciamento(anuncios);
+		return anuncios.stream()
+				.map(anuncio -> AnuncioResponse.de(
+						anuncio,
+						fotos.getOrDefault(anuncio.getId(), List.of())))
 				.toList();
 	}
 
@@ -43,7 +54,8 @@ public class AnuncioController {
 	public AnuncioResponse buscarPorId(
 			@PathVariable Long id,
 			@AuthenticationPrincipal Jwt jwt) {
-		return AnuncioResponse.de(anuncioService.buscarDoAnfitriao(id, idUsuario(jwt)));
+		Anuncio anuncio = anuncioService.buscarDoAnfitriao(id, idUsuario(jwt));
+		return AnuncioResponse.de(anuncio, listarFotos(anuncio.getId()));
 	}
 
 	@PostMapping
@@ -72,7 +84,7 @@ public class AnuncioController {
 			@PathVariable Long id,
 			@Valid @RequestBody AtualizarAnuncioRequest request,
 			@AuthenticationPrincipal Jwt jwt) {
-		return AnuncioResponse.de(anuncioService.atualizar(
+		Anuncio anuncio = anuncioService.atualizar(
 				id,
 				idUsuario(jwt),
 				request.nome(),
@@ -82,7 +94,8 @@ public class AnuncioController {
 				request.estado(),
 				request.capacidadeMaxima(),
 				request.valorDiaria(),
-				request.idEspecies()));
+				request.idEspecies());
+		return AnuncioResponse.de(anuncio, listarFotos(id));
 	}
 
 	@PutMapping("/{id}/disponibilidade")
@@ -90,10 +103,11 @@ public class AnuncioController {
 			@PathVariable Long id,
 			@Valid @RequestBody AlterarDisponibilidadeAnuncioRequest request,
 			@AuthenticationPrincipal Jwt jwt) {
-		return AnuncioResponse.de(anuncioService.alterarDisponibilidade(
+		Anuncio anuncio = anuncioService.alterarDisponibilidade(
 				id,
 				idUsuario(jwt),
-				request.disponivel()));
+				request.disponivel());
+		return AnuncioResponse.de(anuncio, listarFotos(id));
 	}
 
 	@PutMapping("/{id}/ativacao")
@@ -101,10 +115,28 @@ public class AnuncioController {
 			@PathVariable Long id,
 			@Valid @RequestBody AlterarAtivacaoAnuncioRequest request,
 			@AuthenticationPrincipal Jwt jwt) {
-		return AnuncioResponse.de(anuncioService.alterarAtivacao(
+		Anuncio anuncio = anuncioService.alterarAtivacao(
 				id,
 				idUsuario(jwt),
-				request.ativo()));
+				request.ativo());
+		return AnuncioResponse.de(anuncio, listarFotos(id));
+	}
+
+	private List<FotoAnuncioResponse> listarFotos(Long idAnuncio) {
+		return fotoService.listarResumos(List.of(idAnuncio))
+				.stream()
+				.map(FotoAnuncioResponse::gerenciamento)
+				.toList();
+	}
+
+	private Map<Long, List<FotoAnuncioResponse>> fotosDoGerenciamento(Collection<Anuncio> anuncios) {
+		List<Long> ids = anuncios.stream().map(Anuncio::getId).toList();
+		Map<Long, List<FotoAnuncioResponse>> fotos = new LinkedHashMap<>();
+		for (FotoAnuncioResumo foto : fotoService.listarResumos(ids)) {
+			fotos.computeIfAbsent(foto.idAnuncio(), id -> new ArrayList<>())
+					.add(FotoAnuncioResponse.gerenciamento(foto));
+		}
+		return fotos;
 	}
 
 	private Long idUsuario(Jwt jwt) {

@@ -5,6 +5,8 @@ import {
   alterarDisponibilidadeAnuncio,
   atualizarAnuncio,
   cadastrarAnuncio,
+  enviarFotoAnuncio,
+  excluirFotoAnuncio,
   listarAnuncios,
 } from '../services/anuncioService.js'
 import { listarEspecies } from '../services/especieService.js'
@@ -60,10 +62,15 @@ function GerenciarAnunciosDialog({ onFechar }) {
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [alterandoSituacao, setAlterandoSituacao] = useState(null)
+  const [arquivoFoto, setArquivoFoto] = useState(null)
+  const [descricaoFoto, setDescricaoFoto] = useState('')
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
+  const [removendoFoto, setRemovendoFoto] = useState(null)
   const [erro, setErro] = useState('')
   const [errosCampos, setErrosCampos] = useState({})
   const [mensagem, setMensagem] = useState('')
   const campoNomeRef = useRef(null)
+  const campoArquivoRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -110,6 +117,8 @@ function GerenciarAnunciosDialog({ onFechar }) {
   const iniciarCadastro = () => {
     setSelecionado(null)
     setFormulario(FORMULARIO_INICIAL)
+    setArquivoFoto(null)
+    setDescricaoFoto('')
     limparMensagens()
     window.requestAnimationFrame(() => campoNomeRef.current?.focus())
   }
@@ -117,6 +126,8 @@ function GerenciarAnunciosDialog({ onFechar }) {
   const iniciarEdicao = (anuncio) => {
     setSelecionado(anuncio)
     setFormulario(formularioDoAnuncio(anuncio))
+    setArquivoFoto(null)
+    setDescricaoFoto('')
     limparMensagens()
     window.requestAnimationFrame(() => campoNomeRef.current?.focus())
   }
@@ -217,6 +228,57 @@ function GerenciarAnunciosDialog({ onFechar }) {
     }
   }
 
+  const enviarFoto = async () => {
+    if (!selecionado || !arquivoFoto) return
+    setEnviandoFoto(true)
+    limparMensagens()
+    try {
+      const foto = await enviarFotoAnuncio(
+        selecionado.id,
+        arquivoFoto,
+        descricaoFoto,
+      )
+      const atualizado = {
+        ...selecionado,
+        fotos: [...selecionado.fotos, foto].sort((a, b) => a.ordem - b.ordem || a.id - b.id),
+      }
+      substituirNaLista(atualizado)
+      setSelecionado(atualizado)
+      setArquivoFoto(null)
+      setDescricaoFoto('')
+      if (campoArquivoRef.current) campoArquivoRef.current.value = ''
+      setMensagem('Fotografia adicionada ao anúncio.')
+    } catch (falha) {
+      setErro(falha instanceof AnuncioServiceError || falha instanceof TypeError
+        ? falha.message
+        : 'Não foi possível adicionar a fotografia.')
+    } finally {
+      setEnviandoFoto(false)
+    }
+  }
+
+  const removerFoto = async (foto) => {
+    if (!selecionado) return
+    setRemovendoFoto(foto.id)
+    limparMensagens()
+    try {
+      await excluirFotoAnuncio(selecionado.id, foto.id)
+      const atualizado = {
+        ...selecionado,
+        fotos: selecionado.fotos.filter((item) => item.id !== foto.id),
+      }
+      substituirNaLista(atualizado)
+      setSelecionado(atualizado)
+      setMensagem('Fotografia removida do anúncio.')
+    } catch (falha) {
+      setErro(falha instanceof AnuncioServiceError
+        ? falha.message
+        : 'Não foi possível remover a fotografia.')
+    } finally {
+      setRemovendoFoto(null)
+    }
+  }
+
   return (
     <div
       className="listings-overlay"
@@ -256,6 +318,13 @@ function GerenciarAnunciosDialog({ onFechar }) {
                   key={anuncio.id}
                 >
                   <button type="button" className="listing-select" onClick={() => iniciarEdicao(anuncio)}>
+            {anuncio.fotos[0] && (
+              <img
+                className="listing-cover"
+                src={anuncio.fotos[0].urlConteudo}
+                alt=""
+              />
+            )}
                     <span className="listing-statuses">
                       <span className={`listing-status ${anuncio.ativo ? 'active' : 'inactive'}`}>
                         {anuncio.ativo ? 'Publicado' : 'Inativo'}
@@ -425,6 +494,71 @@ function GerenciarAnunciosDialog({ onFechar }) {
                 {selecionado && <button type="button" onClick={iniciarCadastro}>Cancelar edição</button>}
               </div>
             </form>
+
+      {selecionado && (
+        <section className="listing-photos" aria-labelledby="listing-photos-title">
+          <div className="listing-photos-heading">
+            <div>
+              <h4 id="listing-photos-title">Fotografias</h4>
+              <p>Até cinco imagens JPEG ou PNG, com no máximo 1 MB cada.</p>
+            </div>
+            <span>{selecionado.fotos.length}/5</span>
+          </div>
+
+          {selecionado.fotos.length > 0 && (
+            <div className="listing-photo-grid">
+              {selecionado.fotos.map((foto) => (
+                <figure key={foto.id}>
+                  <img
+                    src={foto.urlConteudo}
+                    alt={foto.descricaoAlternativa || `Fotografia ${foto.ordem} do anúncio`}
+                  />
+                  <figcaption>
+                    <span>{foto.descricaoAlternativa || `Fotografia ${foto.ordem}`}</span>
+                    <button
+                      type="button"
+                      onClick={() => removerFoto(foto)}
+                      disabled={removendoFoto !== null}
+                    >
+                      {removendoFoto === foto.id ? 'Removendo...' : 'Remover'}
+                    </button>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+
+          {selecionado.fotos.length < 5 && (
+            <div className="listing-photo-upload">
+              <label>
+                Arquivo
+                <input
+                  ref={campoArquivoRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  onChange={(evento) => setArquivoFoto(evento.target.files?.[0] ?? null)}
+                />
+              </label>
+              <label>
+                Descrição acessível da imagem
+                <input
+                  value={descricaoFoto}
+                  onChange={(evento) => setDescricaoFoto(evento.target.value)}
+                  maxLength="160"
+                  placeholder="Ex.: quintal cercado com área sombreada"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={enviarFoto}
+                disabled={!arquivoFoto || enviandoFoto}
+              >
+                {enviandoFoto ? 'Enviando...' : 'Adicionar fotografia'}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
             {erro && <p className="admin-message error" role="alert">{erro}</p>}
             {mensagem && <p className="admin-message success" role="status">{mensagem}</p>}

@@ -21,10 +21,15 @@ public record AnuncioResponse(
 		boolean disponivel,
 		boolean ativo,
 		List<EspecieAceitaResponse> especiesAceitas,
+		List<FotoAnuncioResponse> fotos,
 		LocalDateTime criadoEm,
 		LocalDateTime atualizadoEm) {
 
 	public static AnuncioResponse de(Anuncio anuncio) {
+		return de(anuncio, List.of());
+	}
+
+	public static AnuncioResponse de(Anuncio anuncio, List<FotoAnuncioResponse> fotos) {
 		List<EspecieAceitaResponse> especies = anuncio.getEspeciesAceitas()
 				.stream()
 				.sorted(Comparator.comparing(Especie::getNome, String.CASE_INSENSITIVE_ORDER))
@@ -42,6 +47,7 @@ public record AnuncioResponse(
 				anuncio.isDisponivel(),
 				anuncio.isAtivo(),
 				especies,
+				fotos,
 				anuncio.getCriadoEm(),
 				anuncio.getAtualizadoEm());
 	}

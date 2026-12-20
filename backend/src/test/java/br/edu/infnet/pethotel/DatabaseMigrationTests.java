@@ -22,6 +22,7 @@ class DatabaseMigrationTests {
 			"tb_animais",
 			"tb_anuncios",
 			"tb_anuncio_especies",
+			"tb_anuncio_fotos",
 			"tb_reservas",
 			"tb_reserva_animais",
 			"tb_tokens_revogados");
@@ -31,6 +32,7 @@ class DatabaseMigrationTests {
 			"ix_anuncios_anfitriao",
 			"ix_anuncios_localizacao",
 			"ix_anuncio_especies_especie",
+			"ix_anuncio_fotos_anuncio",
 			"ix_reservas_tutor",
 			"ix_reservas_anuncio_periodo",
 			"ix_reservas_anuncio_status",
@@ -43,6 +45,7 @@ class DatabaseMigrationTests {
 			"id_especie",
 			"id_animal",
 			"id_anuncio",
+			"id_foto",
 			"id_reserva",
 			"id_tutor",
 			"id_token_revogado");
@@ -51,12 +54,12 @@ class DatabaseMigrationTests {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void deveAplicarAsSeisMigracoesDoFlyway() {
+	void deveAplicarAsSeteMigracoesDoFlyway() {
 		Integer quantidade = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM tb_flyway_schema_history WHERE version IS NOT NULL AND success = TRUE",
 				Integer.class);
 
-		assertEquals(6, quantidade);
+		assertEquals(7, quantidade);
 	}
 
 	@Test

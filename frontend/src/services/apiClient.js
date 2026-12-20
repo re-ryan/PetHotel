@@ -117,8 +117,9 @@ export async function requisicaoApi(
 ) {
   validarFetch(fetchImpl)
   const cabecalhos = { Accept: 'application/json', ...headers }
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
 
-  if (body !== undefined && !cabecalhos['Content-Type']) {
+  if (body !== undefined && !multipart && !cabecalhos['Content-Type']) {
     cabecalhos['Content-Type'] = 'application/json'
   }
 
@@ -130,7 +131,7 @@ export async function requisicaoApi(
   const resposta = await executarFetch(url, {
     method,
     headers: cabecalhos,
-    body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
+    body: body === undefined || typeof body === 'string' || multipart ? body : JSON.stringify(body),
     signal,
   }, fetchImpl)
 

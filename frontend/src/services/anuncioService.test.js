@@ -8,6 +8,9 @@ import {
   anuncioValido,
   atualizarAnuncio,
   cadastrarAnuncio,
+  enviarFotoAnuncio,
+  excluirFotoAnuncio,
+  fotoAnuncioValida,
   listarAnuncios,
 } from './anuncioService.js'
 
@@ -26,6 +29,7 @@ const anuncioDaApi = {
     { id: 1, nome: 'Cão' },
     { id: 2, nome: 'Gato' },
   ],
+  fotos: [],
   criadoEm: '2026-12-18T00:00:00',
   atualizadoEm: '2026-12-18T00:00:00',
 }
@@ -145,5 +149,51 @@ test('valida identificadores e estados antes das alterações', async () => {
   await assert.rejects(
     alterarAtivacaoAnuncio(8, 'não', {}),
     (erro) => erro instanceof TypeError,
+  )
+})
+
+test('envia fotografia em multipart sem definir manualmente o tipo do corpo', async () => {
+  const foto = {
+    id: 12,
+    descricaoAlternativa: 'Área externa cercada',
+    ordem: 1,
+    urlConteudo: '/api/anuncios/8/fotos/12/conteudo',
+  }
+  const arquivo = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })
+  const fetchImpl = comCsrf(async (url, opcoes) => {
+    assert.equal(url, '/api/anuncios/8/fotos')
+    assert.equal(opcoes.method, 'POST')
+    assert.equal(opcoes.headers['Content-Type'], undefined)
+    assert.equal(opcoes.body instanceof FormData, true)
+    assert.equal(opcoes.body.get('descricaoAlternativa'), 'Área externa cercada')
+    assert.equal(opcoes.body.get('arquivo').size, 4)
+    return { ok: true, status: 201, json: async () => foto }
+  })
+
+  assert.deepEqual(
+    await enviarFotoAnuncio(8, arquivo, ' Área externa cercada ', { fetchImpl }),
+    foto,
+  )
+  assert.equal(fotoAnuncioValida(foto), true)
+})
+
+test('remove fotografia pelo anúncio proprietário', async () => {
+  const fetchImpl = comCsrf(async (url, opcoes) => {
+    assert.equal(url, '/api/anuncios/8/fotos/12')
+    assert.equal(opcoes.method, 'DELETE')
+    return { ok: true, status: 204 }
+  })
+
+  await excluirFotoAnuncio(8, 12, { fetchImpl })
+})
+
+test('rejeita fotografia acima de 1 MB ou em formato não permitido', async () => {
+  await assert.rejects(
+    enviarFotoAnuncio(8, new Blob([new Uint8Array(1024 * 1024 + 1)], { type: 'image/png' })),
+    (erro) => erro instanceof TypeError && erro.message.includes('1 MB'),
+  )
+  await assert.rejects(
+    enviarFotoAnuncio(8, new Blob(['imagem'], { type: 'image/svg+xml' })),
+    (erro) => erro instanceof TypeError && erro.message.includes('JPEG ou PNG'),
   )
 })

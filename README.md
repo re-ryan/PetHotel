@@ -31,6 +31,10 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - isolamento dos animais por propriedade, derivando o tutor do JWT sem aceitar seu identificador no corpo da requisição;
 - cadastro, consulta, edição, ativação e controle de disponibilidade dos anúncios pelo próprio anfitrião;
 - associação dos anúncios a espécies ativas, com valor da diária por animal e isolamento pelo anfitrião derivado do JWT;
+- inclusão e remoção de até cinco fotografias por anúncio, exclusivamente pelo anfitrião proprietário;
+- limite de 1 MB por fotografia, aceitando somente JPEG e PNG efetivamente decodificáveis;
+- normalização das fotografias no servidor, com redimensionamento, remoção de metadados e persistência protegida no PostgreSQL;
+- catálogo autenticado para tutores, exibindo somente anúncios ativos de contas e anfitriões ativos;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -41,7 +45,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - deploy em AWS Lightsail com Ubuntu 24.04;
 - proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
-O fluxo funcional de fotografias, catálogo para tutores e reservas permanece para as próximas entregas do MVP.
+O fluxo funcional de reservas permanece para as próximas entregas do MVP.
 
 ## Tecnologias
 
@@ -275,11 +279,26 @@ POST http://localhost:8080/api/anuncios
 PUT  http://localhost:8080/api/anuncios/{id}
 PUT  http://localhost:8080/api/anuncios/{id}/disponibilidade
 PUT  http://localhost:8080/api/anuncios/{id}/ativacao
+POST   http://localhost:8080/api/anuncios/{id}/fotos
+GET    http://localhost:8080/api/anuncios/{id}/fotos/{idFoto}/conteudo
+DELETE http://localhost:8080/api/anuncios/{id}/fotos/{idFoto}
 ```
 
 Todos os endpoints exigem autenticação com perfil `ANFITRIAO`; as operações mutáveis também exigem CSRF. A API deriva o anfitrião do JWT e não recebe `idAnfitriao` no corpo. Listagem, consulta e alterações combinam o identificador do anúncio com o usuário autenticado, de modo que um anfitrião não consulta nem modifica anúncios alheios. O cadastro exige nome, descrição, tipo do serviço, cidade, sigla do estado, capacidade positiva, valor da diária por animal e ao menos uma espécie ativa.
 
 Depois do login, o botão **“Meus anúncios”** abre a tela de manutenção. Publicação (`ativo`) e recebimento de novas solicitações (`disponivel`) são controles independentes; inativar não exclui o registro, preservando o histórico necessário às reservas futuras.
+
+Cada anúncio pode possuir até cinco fotografias JPEG ou PNG, com no máximo 1 MB por arquivo. O backend não confia somente no tipo informado pelo navegador: ele identifica e decodifica o conteúdo, limita a imagem a 12 megapixels e 1.920 pixels no maior lado, recodifica o arquivo e persiste no PostgreSQL sem os metadados originais. O Nginx e o limite do request reservam 2 MB apenas para acomodar o overhead do multipart; o arquivo continua limitado a 1 MB pelo Spring, pelo processador e pelo banco. O upload e a exclusão exigem CSRF, perfil `ANFITRIAO` e propriedade do anúncio. As respostas de imagem usam `Cache-Control: no-store` por serem recursos autenticados.
+
+### Catálogo autenticado do tutor
+
+```text
+GET http://localhost:8080/api/catalogo/anuncios
+GET http://localhost:8080/api/catalogo/anuncios/{id}
+GET http://localhost:8080/api/catalogo/fotos/{idFoto}
+```
+
+Os endpoints exigem autenticação com perfil `TUTOR`. O catálogo inclui somente anúncios ativos cujo anfitrião e cuja conta estejam ativos; o controle `disponivel` informa se novas solicitações estão sendo aceitas, sem esconder o anúncio temporariamente pausado. A resposta publica apenas nome do anfitrião, cidade, estado, modalidades, espécies, capacidade, diária e fotografias, sem e-mail, telefone, endereço exato ou identificadores internos do proprietário. O botão **“Explorar”** abre o catálogo depois do login do tutor. Solicitações de reserva ainda não fazem parte deste bloco.
 
 ## Verificação da integração
 
@@ -293,6 +312,8 @@ Com os dois projetos em execução:
 - o tutor autenticado pode editar nome e e-mail ou desativar a própria conta mediante confirmação;
 - o tutor autenticado pode cadastrar, consultar, editar, inativar e reativar somente os próprios animais;
 - o anfitrião autenticado pode cadastrar, consultar, editar, pausar, reabrir, inativar e reativar somente os próprios anúncios;
+- o anfitrião autenticado pode adicionar e remover somente as fotografias de seus próprios anúncios, respeitando cinco arquivos e 1 MB por fotografia;
+- o tutor autenticado pode abrir **“Explorar”** e consultar o catálogo real de anúncios ativos com suas fotografias;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -304,7 +325,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 51 testes automatizados.
+O conjunto atual possui 56 testes automatizados.
 
 ### Frontend
 
@@ -315,7 +336,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 44 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 50 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -333,6 +354,9 @@ O conjunto atual possui 44 testes automatizados, além das verificações de lin
 - garantir que o tutor seja sempre derivado do JWT nas operações de animais e que recursos de outras contas não sejam enumerados;
 - garantir que o anfitrião seja sempre derivado do JWT nas operações de anúncios e separar publicação de disponibilidade;
 - validar em conjunto as espécies aceitas, a capacidade e o valor diário sem antecipar as regras temporais das reservas;
+- validar o conteúdo real das fotografias, limitar memória e armazenamento e remover metadados antes da persistência;
+- serializar uploads concorrentes do mesmo anúncio e reaproveitar corretamente posições liberadas após exclusões;
+- restringir o catálogo ao tutor e evitar a publicação de contato, endereço exato e identificadores internos do anfitrião;
 - permitir a criação segura do primeiro administrador sem versionar uma senha padrão;
 - distinguir falhas de rede, respostas HTTP sem sucesso e respostas fora do contrato.
 

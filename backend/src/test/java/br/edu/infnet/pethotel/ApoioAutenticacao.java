@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -49,7 +49,7 @@ public final class ApoioAutenticacao {
 		return cookie;
 	}
 
-	public MockHttpServletRequestBuilder comCsrf(MockHttpServletRequestBuilder request) throws Exception {
+	public <B extends AbstractMockHttpServletRequestBuilder<B>> B comCsrf(B request) throws Exception {
 		MvcResult resultado = mockMvc.perform(get("/api/autenticacao/csrf"))
 				.andExpect(status().isOk())
 				.andReturn();
