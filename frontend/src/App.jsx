@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import acomodacaoGatos from './assets/acomodacao-gatos.png'
 import cuidadoPetHotel from './assets/cuidado-pethotel.png'
 import heroPetHotel from './assets/hero-pethotel.png'
+import { ROTULOS_PERFIL } from './areaInterna.js'
+import AreaInternaDialog from './components/AreaInternaDialog.jsx'
 import CadastroUsuarioDialog from './components/CadastroUsuarioDialog.jsx'
 import CatalogoDialog from './components/CatalogoDialog.jsx'
 import GerenciarAnimaisDialog from './components/GerenciarAnimaisDialog.jsx'
@@ -56,12 +58,6 @@ const etapas = [
   ['04', 'Acompanhe', 'Tutor e anfitrião acompanham a situação até a finalização.'],
 ]
 
-const ROTULOS_PERFIL = {
-  ADMIN: 'Administração',
-  TUTOR: 'Tutor',
-  ANFITRIAO: 'Anfitrião',
-}
-
 async function obterEstadoConexao(signal) {
   try {
     const dados = await consultarStatus({ signal })
@@ -83,10 +79,12 @@ function App() {
   const [catalogoAberto, setCatalogoAberto] = useState(false)
   const [reservasAbertas, setReservasAbertas] = useState(false)
   const [reservasRecebidasAbertas, setReservasRecebidasAbertas] = useState(false)
+  const [areaInternaAberta, setAreaInternaAberta] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
   const botaoLoginRef = useRef(null)
+  const botaoAreaRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -137,6 +135,7 @@ function App() {
       setCatalogoAberto(false)
       setReservasAbertas(false)
       setReservasRecebidasAbertas(false)
+      setAreaInternaAberta(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -154,6 +153,28 @@ function App() {
     online: conexao.dados?.mensagem ?? 'Plataforma conectada',
     offline: conexao.mensagem ?? 'Backend indisponível',
   }[conexao.estado]
+
+  const abrirAcaoInterna = (acao) => {
+    const abrir = {
+      catalogo: setCatalogoAberto,
+      animais: setAnimaisAbertos,
+      reservas: setReservasAbertas,
+      conta: setCadastroAberto,
+      anuncios: setAnunciosAbertos,
+      'reservas-recebidas': setReservasRecebidasAbertas,
+      anfitrioes: setAdministracaoAberta,
+    }[acao]
+
+    if (abrir) {
+      setAreaInternaAberta(false)
+      abrir(true)
+    }
+  }
+
+  const fecharRecursoInterno = (fechar) => {
+    fechar(false)
+    if (sessao.estado === 'autenticada') setAreaInternaAberta(true)
+  }
 
   return (
     <div className="site-shell">
@@ -175,61 +196,20 @@ function App() {
                 <button
                   className="session-trigger"
                   type="button"
-                  onClick={() => {
-                    if (sessao.usuario.perfil === 'TUTOR') setCadastroAberto(true)
-                    if (sessao.usuario.perfil === 'ADMIN') setAdministracaoAberta(true)
-                  }}
-                  disabled={sessao.usuario.perfil === 'ANFITRIAO'}
-                  title={sessao.usuario.perfil === 'ADMIN'
-                    ? 'Administrar anfitriões'
-                    : sessao.usuario.perfil === 'TUTOR' ? 'Gerenciar meus dados' : 'Usuário autenticado'}
+                  onClick={() => setAreaInternaAberta(true)}
+                  title="Abrir minha área"
                 >
                   <span>{ROTULOS_PERFIL[sessao.usuario.perfil]}</span>
                   <strong>{sessao.usuario.nome}</strong>
                 </button>
-                {sessao.usuario.perfil === 'TUTOR' && (
-                  <>
-                    <button
-                      className="workspace-trigger"
-                      type="button"
-                      onClick={() => setCatalogoAberto(true)}
-                    >
-                      Explorar
-                    </button>
-                    <button
-                      className="workspace-trigger"
-                      type="button"
-                      onClick={() => setAnimaisAbertos(true)}
-                    >
-                      Meus animais
-                    </button>
-                    <button
-                      className="workspace-trigger"
-                      type="button"
-                      onClick={() => setReservasAbertas(true)}
-                    >
-                      Minhas reservas
-                    </button>
-                  </>
-                )}
-                {sessao.usuario.perfil === 'ANFITRIAO' && (
-                  <>
-                    <button
-                      className="workspace-trigger"
-                      type="button"
-                      onClick={() => setAnunciosAbertos(true)}
-                    >
-                      Meus anúncios
-                    </button>
-                    <button
-                      className="workspace-trigger"
-                      type="button"
-                      onClick={() => setReservasRecebidasAbertas(true)}
-                    >
-                      Reservas recebidas
-                    </button>
-                  </>
-                )}
+                <button
+                  ref={botaoAreaRef}
+                  className="workspace-trigger"
+                  type="button"
+                  onClick={() => setAreaInternaAberta(true)}
+                >
+                  Minha área
+                </button>
                 <button
                   className="logout-trigger"
                   type="button"
@@ -308,6 +288,7 @@ function App() {
           onAutenticado={(usuario) => {
             setSessao({ estado: 'autenticada', usuario })
             setLoginAberto(false)
+            setAreaInternaAberta(true)
           }}
           retornarFocoRef={botaoLoginRef}
         />
@@ -315,29 +296,30 @@ function App() {
       {cadastroAberto && (
         <CadastroUsuarioDialog
           tutorInicial={sessao.usuario?.perfil === 'TUTOR' ? sessao.usuario : null}
-          onFechar={() => setCadastroAberto(false)}
+          onFechar={() => fecharRecursoInterno(setCadastroAberto)}
           onAutenticado={(usuario) => setSessao({ estado: 'autenticada', usuario })}
           onTutorAtualizado={(tutor) => setSessao((atual) => ({
             ...atual,
             usuario: { ...atual.usuario, nome: tutor.nome, email: tutor.email },
           }))}
           onContaInativada={() => {
+            setAreaInternaAberta(false)
             setSessao({ estado: 'anonima', usuario: null })
           }}
         />
       )}
       {administracaoAberta && (
-        <GerenciarAnfitrioesDialog onFechar={() => setAdministracaoAberta(false)} />
+        <GerenciarAnfitrioesDialog onFechar={() => fecharRecursoInterno(setAdministracaoAberta)} />
       )}
       {animaisAbertos && (
-        <GerenciarAnimaisDialog onFechar={() => setAnimaisAbertos(false)} />
+        <GerenciarAnimaisDialog onFechar={() => fecharRecursoInterno(setAnimaisAbertos)} />
       )}
       {anunciosAbertos && (
-        <GerenciarAnunciosDialog onFechar={() => setAnunciosAbertos(false)} />
+        <GerenciarAnunciosDialog onFechar={() => fecharRecursoInterno(setAnunciosAbertos)} />
       )}
       {catalogoAberto && (
         <CatalogoDialog
-          onFechar={() => setCatalogoAberto(false)}
+          onFechar={() => fecharRecursoInterno(setCatalogoAberto)}
           onGerenciarAnimais={() => {
             setCatalogoAberto(false)
             setAnimaisAbertos(true)
@@ -345,10 +327,20 @@ function App() {
         />
       )}
       {reservasAbertas && (
-        <MinhasReservasDialog onFechar={() => setReservasAbertas(false)} />
+        <MinhasReservasDialog onFechar={() => fecharRecursoInterno(setReservasAbertas)} />
       )}
       {reservasRecebidasAbertas && (
-        <ReservasRecebidasDialog onFechar={() => setReservasRecebidasAbertas(false)} />
+        <ReservasRecebidasDialog
+          onFechar={() => fecharRecursoInterno(setReservasRecebidasAbertas)}
+        />
+      )}
+      {areaInternaAberta && sessao.estado === 'autenticada' && (
+        <AreaInternaDialog
+          usuario={sessao.usuario}
+          onFechar={() => setAreaInternaAberta(false)}
+          onAbrirAcao={abrirAcaoInterna}
+          retornarFocoRef={botaoAreaRef}
+        />
       )}
     </div>
   )

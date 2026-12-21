@@ -43,6 +43,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - cancelamento de reservas pendentes ou confirmadas pelo tutor proprietário;
 - check-in e check-out pelo anfitrião, preservando os horários e o histórico da reserva;
 - tela de reservas recebidas com ações restritas ao estado atual da hospedagem;
+- área interna única e responsiva, com navegação específica para tutor, anfitrião e administração;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -344,6 +345,16 @@ Somente uma reserva `PENDENTE` pode ser confirmada. O check-in exige uma reserva
 
 No frontend, o botão **“Reservas recebidas”** mostra somente as reservas dos anúncios do anfitrião autenticado e oferece exclusivamente as ações compatíveis com cada estado.
 
+### Áreas internas por perfil
+
+Depois do login, **“Minha área”** centraliza somente as operações disponíveis ao perfil autenticado:
+
+- tutor: explorar espaços, manter os próprios animais, acompanhar reservas e gerenciar a própria conta;
+- anfitrião: manter os próprios anúncios e operar as reservas recebidas;
+- administração: cadastrar e manter anfitriões contratados.
+
+A página inicial continua institucional e não foi transformada em dashboard. A área interna organiza as funcionalidades já protegidas no backend, mas não substitui a autorização da API: perfil e propriedade continuam sendo verificados em cada endpoint. Ao fechar uma ferramenta interna, o usuário retorna ao seu menu de trabalho.
+
 ## Verificação da integração
 
 Com os dois projetos em execução:
@@ -362,6 +373,7 @@ Com os dois projetos em execução:
 - o tutor pode abrir **“Minhas reservas”** e consultar apenas as próprias solicitações com período, animais, diária congelada e total;
 - o tutor pode cancelar uma reserva pendente ou confirmada e liberar sua capacidade;
 - o anfitrião pode abrir **“Reservas recebidas”**, confirmar ou recusar solicitações e registrar check-in e check-out somente em suas reservas;
+- cada perfil autenticado vê uma área interna própria, sem atalhos para funções de outros perfis;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -384,7 +396,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 59 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 63 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -406,6 +418,7 @@ O conjunto atual possui 59 testes automatizados, além das verificações de lin
 - congelar a diária contratada por animal e manter o cálculo do total exclusivamente no servidor;
 - modelar e proteger as transições da reserva sem criar uma entidade artificial de hospedagem;
 - impedir que tutor ou anfitrião alterem reservas alheias e serializar transições concorrentes da mesma reserva;
+- organizar uma navegação interna diferente por perfil sem duplicar as telas funcionais já existentes;
 - validar o conteúdo real das fotografias, limitar memória e armazenamento e remover metadados antes da persistência;
 - serializar uploads concorrentes do mesmo anúncio e reaproveitar corretamente posições liberadas após exclusões;
 - restringir o catálogo ao tutor e evitar a publicação de contato, endereço exato e identificadores internos do anfitrião;
