@@ -18,6 +18,7 @@ import br.edu.infnet.pethotel.aplicacao.excecao.LimiteFotosAnuncioException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
 import br.edu.infnet.pethotel.aplicacao.excecao.SolicitacaoReservaInvalidaException;
 import br.edu.infnet.pethotel.aplicacao.excecao.SituacaoReservaInvalidaException;
+import br.edu.infnet.pethotel.aplicacao.excecao.TokenRecuperacaoSenhaInvalidoException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -95,6 +96,16 @@ public class ApiExceptionHandler {
 		return resposta(
 				HttpStatus.CONFLICT,
 				"Situação da reserva inválida",
+				exception.getMessage(),
+				Map.of());
+	}
+
+	@ExceptionHandler(TokenRecuperacaoSenhaInvalidoException.class)
+	public ResponseEntity<ErroResponse> tratarTokenRecuperacaoInvalido(
+			TokenRecuperacaoSenhaInvalidoException exception) {
+		return resposta(
+				HttpStatus.BAD_REQUEST,
+				"Recuperação de senha inválida",
 				exception.getMessage(),
 				Map.of());
 	}

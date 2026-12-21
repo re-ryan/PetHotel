@@ -48,7 +48,11 @@ public class SegurancaConfig {
 		http
 				.authorizeHttpRequests(autorizacao -> autorizacao
 						.requestMatchers(HttpMethod.GET, "/api/status", "/api/autenticacao/csrf").permitAll()
-						.requestMatchers(HttpMethod.POST, "/api/autenticacao/login", "/api/usuarios").permitAll()
+						.requestMatchers(HttpMethod.POST,
+								"/api/autenticacao/login",
+								"/api/autenticacao/recuperacao-senha/solicitacoes",
+								"/api/autenticacao/recuperacao-senha/redefinicoes",
+								"/api/usuarios").permitAll()
 						.anyRequest().authenticated())
 				.csrf(csrf -> csrf.spa())
 				.oauth2ResourceServer(oauth2 -> oauth2

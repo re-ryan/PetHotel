@@ -195,6 +195,18 @@ class AutenticacaoIntegrationTests {
 	}
 
 	@Test
+	void deveIgnorarCookieInvalidoSomenteNasRotasEstritamentePublicas() throws Exception {
+		Cookie cookieInvalido = new Cookie(COOKIE_JWT, "token-invalido");
+
+		mockMvc.perform(get("/api/status").cookie(cookieInvalido))
+				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/autenticacao/csrf").cookie(cookieInvalido))
+				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/especies").cookie(cookieInvalido))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void deveAceitarJwtValidoNoCabecalhoAuthorization() throws Exception {
 		apoio.cadastrarTutor("Ryan", "ryan@example.com");
 		Cookie jwt = apoio.autenticar("ryan@example.com");

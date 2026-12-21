@@ -49,6 +49,34 @@ export async function autenticar(
   return validarUsuarioAutenticado(usuario)
 }
 
+export async function solicitarRecuperacaoSenha(
+  email,
+  { fetchImpl = globalThis.fetch, signal } = {},
+) {
+  await requisicaoApi(`${ENDPOINT_AUTENTICACAO}/recuperacao-senha/solicitacoes`, {
+    fetchImpl,
+    signal,
+    method: 'POST',
+    body: { email },
+    protegerComCsrf: true,
+    possuiResposta: false,
+  })
+}
+
+export async function redefinirSenha(
+  { token, novaSenha },
+  { fetchImpl = globalThis.fetch, signal } = {},
+) {
+  await requisicaoApi(`${ENDPOINT_AUTENTICACAO}/recuperacao-senha/redefinicoes`, {
+    fetchImpl,
+    signal,
+    method: 'POST',
+    body: { token, novaSenha },
+    protegerComCsrf: true,
+    possuiResposta: false,
+  })
+}
+
 export async function consultarUsuarioAtual({ fetchImpl = globalThis.fetch, signal } = {}) {
   try {
     const usuario = await requisicaoApi(`${ENDPOINT_AUTENTICACAO}/usuario-atual`, {

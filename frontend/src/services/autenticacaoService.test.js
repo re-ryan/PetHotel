@@ -7,6 +7,8 @@ import {
   consultarUsuarioAtual,
   logout,
   obterTokenCsrf,
+  redefinirSenha,
+  solicitarRecuperacaoSenha,
   usuarioAutenticadoValido,
 } from './autenticacaoService.js'
 
@@ -88,6 +90,46 @@ test('preserva a mensagem genérica de credenciais inválidas', async () => {
       && erro.statusHttp === 401
       && erro.message === 'E-mail ou senha inválidos.',
   )
+})
+
+test('solicita recuperação de senha com proteção CSRF e sem ler corpo vazio', async () => {
+  let chamada = 0
+  const fetchImpl = async (url, opcoes) => {
+    chamada += 1
+    if (chamada === 1) {
+      return respostaJson({ token: 'token-seguro', nomeCabecalho: 'X-CSRF-TOKEN' })
+    }
+    assert.equal(url, '/api/autenticacao/recuperacao-senha/solicitacoes')
+    assert.equal(opcoes.method, 'POST')
+    assert.equal(opcoes.headers['X-CSRF-TOKEN'], 'token-seguro')
+    assert.deepEqual(JSON.parse(opcoes.body), { email: 'ryan@example.com' })
+    return { ok: true, status: 202 }
+  }
+
+  assert.equal(await solicitarRecuperacaoSenha('ryan@example.com', { fetchImpl }), undefined)
+})
+
+test('redefine a senha usando o token do link e proteção CSRF', async () => {
+  let chamada = 0
+  const fetchImpl = async (url, opcoes) => {
+    chamada += 1
+    if (chamada === 1) {
+      return respostaJson({ token: 'token-seguro', nomeCabecalho: 'X-CSRF-TOKEN' })
+    }
+    assert.equal(url, '/api/autenticacao/recuperacao-senha/redefinicoes')
+    assert.equal(opcoes.method, 'POST')
+    assert.equal(opcoes.headers['X-CSRF-TOKEN'], 'token-seguro')
+    assert.deepEqual(JSON.parse(opcoes.body), {
+      token: 'token-do-link',
+      novaSenha: 'nova-senha-segura',
+    })
+    return { ok: true, status: 204 }
+  }
+
+  assert.equal(await redefinirSenha({
+    token: 'token-do-link',
+    novaSenha: 'nova-senha-segura',
+  }, { fetchImpl }), undefined)
 })
 
 test('realiza logout protegido por CSRF sem tentar ler a resposta vazia', async () => {

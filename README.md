@@ -18,6 +18,8 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - proteção CSRF no login, cadastro, atualização e desativação;
 - revogação persistente do JWT no logout e na desativação da conta;
 - logout seguro integrado ao frontend;
+- recuperação de senha por link temporário e de uso único enviado por SMTP;
+- tokens de recuperação armazenados somente como hash e invalidação dos JWTs anteriores após a troca;
 - autorização por perfil e pela propriedade do cadastro;
 - edição do nome e do e-mail somente pelo próprio tutor autenticado;
 - desativação lógica da conta do tutor, com encerramento da sessão ativa;
@@ -114,6 +116,8 @@ export PETHOTEL_ADMIN_SENHA=uma-senha-segura
 ```
 
 Em produção com HTTPS, também defina `PETHOTEL_COOKIE_SEGURO=true`. Essa configuração impede o envio do cookie JWT por conexões HTTP.
+
+A recuperação de senha exige um servidor SMTP. Configure `PETHOTEL_FRONTEND_URL`, `PETHOTEL_EMAIL_REMETENTE`, `PETHOTEL_SMTP_HOST`, `PETHOTEL_SMTP_PORT`, usuário, senha e as opções de autenticação/TLS; depois defina `PETHOTEL_RECUPERACAO_EMAIL_HABILITADO=true`. Enquanto o envio estiver desabilitado, a API mantém a resposta pública genérica, mas não cria um token sem possibilidade de entrega.
 
 As regras de datas e os horários operacionais usam o fuso da JVM. No ambiente Docker, `PETHOTEL_TIME_ZONE` define esse fuso e assume `America/Sao_Paulo` por padrão; ajuste a variável caso a operação ocorra em outra região.
 
@@ -218,11 +222,15 @@ GET  http://localhost:8080/api/autenticacao/csrf
 POST http://localhost:8080/api/autenticacao/login
 GET  http://localhost:8080/api/autenticacao/usuario-atual
 POST http://localhost:8080/api/autenticacao/logout
+POST http://localhost:8080/api/autenticacao/recuperacao-senha/solicitacoes
+POST http://localhost:8080/api/autenticacao/recuperacao-senha/redefinicoes
 ```
 
 O login recebe `email` e `senha` em JSON e exige o cabeçalho CSRF informado pelo primeiro endpoint. Após a autenticação, a API envia um JWT de curta duração em cookie `HttpOnly`, `SameSite=Lax` e `Path=/`. O backend não cria `JSESSIONID`, e o token não é incluído no corpo da resposta nem armazenado no `localStorage`. A resposta contém somente identificador, nome, e-mail e perfil do usuário autenticado; senha e hash nunca são devolvidos.
 
 O JWT também pode ser enviado no cabeçalho `Authorization: Bearer <token>` por clientes que não utilizam navegador. O logout revoga o identificador do token no banco, remove o cookie e invalida o token CSRF. Um token revogado não volta a acessar a API, mesmo antes do vencimento.
+
+A solicitação de recuperação exige CSRF e sempre retorna `202 Accepted`, exista ou não uma conta ativa para o e-mail informado. Quando o SMTP está habilitado, o link contém no fragmento da URL um token aleatório válido por 30 minutos; somente o hash SHA-256 é persistido. A redefinição aceita o token uma única vez, grava a nova senha com BCrypt e invalida todos os JWTs emitidos anteriormente para a conta.
 
 As operações de consulta, atualização e desativação disponíveis nesta etapa são:
 
@@ -374,6 +382,7 @@ Com os dois projetos em execução:
 - o tutor pode cancelar uma reserva pendente ou confirmada e liberar sua capacidade;
 - o anfitrião pode abrir **“Reservas recebidas”**, confirmar ou recusar solicitações e registrar check-in e check-out somente em suas reservas;
 - cada perfil autenticado vê uma área interna própria, sem atalhos para funções de outros perfis;
+- o login permite solicitar um link de recuperação sem revelar se o e-mail existe e redefinir a senha uma única vez;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -385,7 +394,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 68 testes automatizados.
+O conjunto atual possui 76 testes automatizados.
 
 ### Frontend
 
@@ -396,7 +405,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 63 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 65 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -419,6 +428,7 @@ O conjunto atual possui 63 testes automatizados, além das verificações de lin
 - modelar e proteger as transições da reserva sem criar uma entidade artificial de hospedagem;
 - impedir que tutor ou anfitrião alterem reservas alheias e serializar transições concorrentes da mesma reserva;
 - organizar uma navegação interna diferente por perfil sem duplicar as telas funcionais já existentes;
+- recuperar a senha sem enumerar contas, sem persistir o token puro e invalidando os JWTs anteriores;
 - validar o conteúdo real das fotografias, limitar memória e armazenamento e remover metadados antes da persistência;
 - serializar uploads concorrentes do mesmo anúncio e reaproveitar corretamente posições liberadas após exclusões;
 - restringir o catálogo ao tutor e evitar a publicação de contato, endereço exato e identificadores internos do anfitrião;

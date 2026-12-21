@@ -69,9 +69,15 @@ async function obterEstadoConexao(signal) {
   }
 }
 
+function obterTokenRecuperacao() {
+  if (typeof window === 'undefined') return ''
+  return new URLSearchParams(window.location.hash.slice(1)).get('recuperacao') ?? ''
+}
+
 function App() {
   const [conexao, setConexao] = useState({ estado: 'carregando' })
-  const [loginAberto, setLoginAberto] = useState(false)
+  const [tokenRecuperacao, setTokenRecuperacao] = useState(obterTokenRecuperacao)
+  const [loginAberto, setLoginAberto] = useState(Boolean(tokenRecuperacao))
   const [cadastroAberto, setCadastroAberto] = useState(false)
   const [administracaoAberta, setAdministracaoAberta] = useState(false)
   const [animaisAbertos, setAnimaisAbertos] = useState(false)
@@ -120,6 +126,14 @@ function App() {
 
   const abrirLogin = () => {
     setLoginAberto(true)
+  }
+
+  const concluirRecuperacao = () => {
+    setTokenRecuperacao('')
+    setSessao({ estado: 'anonima', usuario: null })
+    const url = new URL(window.location.href)
+    url.hash = ''
+    window.history.replaceState({}, '', `${url.pathname}${url.search}`)
   }
 
   const encerrarSessao = async () => {
@@ -290,7 +304,9 @@ function App() {
             setLoginAberto(false)
             setAreaInternaAberta(true)
           }}
+          onRecuperacaoConcluida={concluirRecuperacao}
           retornarFocoRef={botaoLoginRef}
+          tokenRecuperacao={tokenRecuperacao}
         />
       )}
       {cadastroAberto && (

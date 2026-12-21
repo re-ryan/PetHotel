@@ -25,7 +25,8 @@ class DatabaseMigrationTests {
 			"tb_anuncio_fotos",
 			"tb_reservas",
 			"tb_reserva_animais",
-			"tb_tokens_revogados");
+			"tb_tokens_revogados",
+			"tb_recuperacoes_senha");
 	private static final Set<String> INDICES_MVP = Set.of(
 			"ix_animais_tutor",
 			"ix_animais_especie",
@@ -38,7 +39,9 @@ class DatabaseMigrationTests {
 			"ix_reservas_anuncio_status",
 			"ix_reserva_animais_animal",
 			"ix_tokens_revogados_expiracao",
-			"ix_tokens_revogados_usuario");
+			"ix_tokens_revogados_usuario",
+			"ix_recuperacoes_senha_usuario",
+			"ix_recuperacoes_senha_expiracao");
 	private static final Set<String> IDENTIFICADORES_MVP = Set.of(
 			"id_usuario",
 			"id_anfitriao",
@@ -48,18 +51,19 @@ class DatabaseMigrationTests {
 			"id_foto",
 			"id_reserva",
 			"id_tutor",
-			"id_token_revogado");
+			"id_token_revogado",
+			"id_recuperacao_senha");
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	void deveAplicarAsSeteMigracoesDoFlyway() {
+	void deveAplicarAsOitoMigracoesDoFlyway() {
 		Integer quantidade = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM tb_flyway_schema_history WHERE version IS NOT NULL AND success = TRUE",
 				Integer.class);
 
-		assertEquals(7, quantidade);
+		assertEquals(8, quantidade);
 	}
 
 	@Test

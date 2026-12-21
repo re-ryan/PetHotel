@@ -23,6 +23,9 @@ public class CookieBearerTokenResolver implements BearerTokenResolver {
 		if (tokenCabecalho != null) {
 			return tokenCabecalho;
 		}
+		if (deveIgnorarCookieEmRotaPublica(request)) {
+			return null;
+		}
 
 		Cookie[] cookies = request.getCookies();
 		if (cookies == null) {
@@ -36,5 +39,20 @@ public class CookieBearerTokenResolver implements BearerTokenResolver {
 		}
 
 		return null;
+	}
+
+	private boolean deveIgnorarCookieEmRotaPublica(HttpServletRequest request) {
+		String metodo = request.getMethod();
+		String caminho = request.getRequestURI();
+		if ("GET".equals(metodo)) {
+			return "/api/status".equals(caminho) || "/api/autenticacao/csrf".equals(caminho);
+		}
+		if (!"POST".equals(metodo)) {
+			return false;
+		}
+		return "/api/autenticacao/login".equals(caminho)
+				|| "/api/usuarios".equals(caminho)
+				|| "/api/autenticacao/recuperacao-senha/solicitacoes".equals(caminho)
+				|| "/api/autenticacao/recuperacao-senha/redefinicoes".equals(caminho);
 	}
 }

@@ -928,9 +928,22 @@
   margin-top: 8px;
 }
 
-.password-label span {
+.password-label span,
+.login-text-button {
   color: var(--ink-muted);
   font-size: 9px;
+}
+
+.login-text-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.login-text-button:hover {
+  color: var(--terracotta);
 }
 
 .login-form > input,
@@ -959,6 +972,7 @@
 }
 
 .login-submit,
+.login-secondary,
 .register-submit,
 .register-secondary,
 .register-danger {
@@ -981,6 +995,17 @@
 .login-submit:hover,
 .register-submit:hover {
   background: var(--terracotta-hover);
+}
+
+.login-secondary {
+  border: 1px solid var(--stone-200);
+  color: var(--ink);
+  background: var(--white);
+}
+
+.login-secondary:hover {
+  border-color: var(--terracotta);
+  color: var(--terracotta);
 }
 
 .register-submit:disabled,

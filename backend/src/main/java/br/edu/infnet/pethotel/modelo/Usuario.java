@@ -73,6 +73,11 @@ public class Usuario {
 		}
 	}
 
+	public void redefinirSenha(String novaSenhaHash) {
+		senhaHash = novaSenhaHash;
+		versaoAutenticacao++;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();
