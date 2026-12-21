@@ -21,6 +21,8 @@ public record ReservaResponse(
 		LocalDate dataSaida,
 		long quantidadeDiarias,
 		StatusReserva status,
+		LocalDateTime checkInEm,
+		LocalDateTime checkOutEm,
 		BigDecimal valorTotal,
 		List<ReservaAnimalResponse> animais,
 		LocalDateTime criadoEm) {
@@ -43,6 +45,8 @@ public record ReservaResponse(
 				reserva.getDataSaida(),
 				ChronoUnit.DAYS.between(reserva.getDataEntrada(), reserva.getDataSaida()),
 				reserva.getStatus(),
+				reserva.getCheckInEm(),
+				reserva.getCheckOutEm(),
 				reserva.getValorTotal(),
 				animais,
 				reserva.getCriadoEm());

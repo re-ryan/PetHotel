@@ -2612,6 +2612,24 @@
   background: #fff0f0;
 }
 
+.reservations-message {
+  margin: 0 0 15px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.reservations-message.success {
+  color: var(--sage-dark);
+  background: var(--sage-light);
+}
+
+.reservations-message.error {
+  color: #a34747;
+  background: #fff0f0;
+}
+
 .reservation-request-actions {
   display: flex;
   gap: 10px;
@@ -2871,6 +2889,70 @@
   color: var(--ink);
   font-family: 'Plus Jakarta Sans', Inter, sans-serif;
   font-size: 15px;
+}
+
+.reservation-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 13px 19px 16px;
+  border-top: 1px solid var(--stone-100);
+}
+
+.reservation-card-actions > button,
+.reservation-cancel-confirmation button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--stone-200);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--white);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.reservation-card-actions > button:first-child {
+  border-color: var(--terracotta);
+  color: var(--white);
+  background: var(--terracotta);
+}
+
+.reservation-card-actions > button:disabled,
+.reservation-cancel-confirmation button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.reservation-cancel-confirmation {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.reservation-cancel-confirmation p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.reservation-cancel-confirmation > div {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.reservation-cancel-confirmation button:first-child {
+  border-color: #b85454;
+  color: var(--white);
+  background: #b85454;
+}
+
+.host-reservation-actions > button:last-child:not(:first-child) {
+  color: #a34747;
 }
 
 @media (max-width: 900px) {
@@ -3221,6 +3303,18 @@
   .reservation-period > div {
     grid-template-columns: 80px 1fr;
     border-bottom: 1px solid var(--stone-100);
+  }
+
+  .reservation-card-actions,
+  .reservation-cancel-confirmation,
+  .reservation-cancel-confirmation > div {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .reservation-card-actions > button,
+  .reservation-cancel-confirmation button {
+    width: 100%;
   }
 }
 

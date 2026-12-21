@@ -88,6 +88,24 @@ public class Reserva {
 		return reservaAnimal;
 	}
 
+	public void confirmar() {
+		status = StatusReserva.CONFIRMADA;
+	}
+
+	public void cancelar() {
+		status = StatusReserva.CANCELADA;
+	}
+
+	public void realizarCheckIn(LocalDateTime momento) {
+		status = StatusReserva.EM_ANDAMENTO;
+		checkInEm = momento;
+	}
+
+	public void realizarCheckOut(LocalDateTime momento) {
+		status = StatusReserva.FINALIZADA;
+		checkOutEm = momento;
+	}
+
 	@PrePersist
 	private void preencherDatasDeCriacaoEAtualizacao() {
 		LocalDateTime agora = LocalDateTime.now();

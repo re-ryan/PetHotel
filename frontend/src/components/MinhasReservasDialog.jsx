@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   ReservaServiceError,
+  cancelarReservaDoTutor,
   listarReservas,
 } from '../services/reservaService.js'
 
@@ -31,7 +32,10 @@ function formatarData(dataIso) {
 function MinhasReservasDialog({ onFechar }) {
   const [reservas, setReservas] = useState([])
   const [carregando, setCarregando] = useState(true)
+  const [alterando, setAlterando] = useState(null)
+  const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(null)
   const [erro, setErro] = useState('')
+  const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -63,6 +67,26 @@ function MinhasReservasDialog({ onFechar }) {
     }
   }, [onFechar])
 
+  const cancelar = async (reserva) => {
+    setAlterando(reserva.id)
+    setErro('')
+    setMensagem('')
+    try {
+      const atualizada = await cancelarReservaDoTutor(reserva.id)
+      setReservas((atuais) => atuais.map((item) => (
+        item.id === atualizada.id ? atualizada : item
+      )))
+      setConfirmandoCancelamento(null)
+      setMensagem(`A reserva #${reserva.id} foi cancelada.`)
+    } catch (falha) {
+      setErro(falha instanceof ReservaServiceError
+        ? falha.message
+        : 'Não foi possível cancelar a reserva.')
+    } finally {
+      setAlterando(null)
+    }
+  }
+
   return (
     <div
       className="reservations-overlay"
@@ -86,6 +110,7 @@ function MinhasReservasDialog({ onFechar }) {
         <div className="reservations-content">
           {carregando && <p className="reservations-feedback">Carregando reservas...</p>}
           {erro && <p className="reservations-feedback error" role="alert">{erro}</p>}
+          {mensagem && <p className="reservations-message success" role="status">{mensagem}</p>}
           {!carregando && !erro && reservas.length === 0 && (
             <div className="reservations-empty">
               <span>Sem solicitações por enquanto</span>
@@ -127,6 +152,42 @@ function MinhasReservasDialog({ onFechar }) {
                   <span>Valor total da solicitação</span>
                   <strong>{FORMATADOR_MOEDA.format(reserva.valorTotal)}</strong>
                 </div>
+                {['PENDENTE', 'CONFIRMADA'].includes(reserva.status) && (
+                  <div className="reservation-card-actions">
+                    {confirmandoCancelamento === reserva.id ? (
+                      <div className="reservation-cancel-confirmation">
+                        <p>Cancelar esta reserva e liberar a vaga para o período?</p>
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => cancelar(reserva)}
+                            disabled={alterando === reserva.id}
+                          >
+                            {alterando === reserva.id ? 'Cancelando...' : 'Confirmar cancelamento'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmandoCancelamento(null)}
+                            disabled={alterando === reserva.id}
+                          >
+                            Manter reserva
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmandoCancelamento(reserva.id)
+                          setErro('')
+                          setMensagem('')
+                        }}
+                      >
+                        Cancelar reserva
+                      </button>
+                    )}
+                  </div>
+                )}
               </article>
             ))}
           </div>

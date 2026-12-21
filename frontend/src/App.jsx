@@ -10,6 +10,7 @@ import GerenciarAnfitrioesDialog from './components/GerenciarAnfitrioesDialog.js
 import Icon from './components/Icon.jsx'
 import LoginDialog from './components/LoginDialog.jsx'
 import MinhasReservasDialog from './components/MinhasReservasDialog.jsx'
+import ReservasRecebidasDialog from './components/ReservasRecebidasDialog.jsx'
 import {
   AutenticacaoServiceError,
   consultarUsuarioAtual,
@@ -81,6 +82,7 @@ function App() {
   const [anunciosAbertos, setAnunciosAbertos] = useState(false)
   const [catalogoAberto, setCatalogoAberto] = useState(false)
   const [reservasAbertas, setReservasAbertas] = useState(false)
+  const [reservasRecebidasAbertas, setReservasRecebidasAbertas] = useState(false)
   const [enviandoLogout, setEnviandoLogout] = useState(false)
   const [mensagemSessao, setMensagemSessao] = useState('')
   const [sessao, setSessao] = useState({ estado: 'carregando', usuario: null })
@@ -134,6 +136,7 @@ function App() {
       setAnunciosAbertos(false)
       setCatalogoAberto(false)
       setReservasAbertas(false)
+      setReservasRecebidasAbertas(false)
       setSessao({ estado: 'anonima', usuario: null })
     } catch (erro) {
       setMensagemSessao(
@@ -210,13 +213,22 @@ function App() {
                   </>
                 )}
                 {sessao.usuario.perfil === 'ANFITRIAO' && (
-                  <button
-                    className="workspace-trigger"
-                    type="button"
-                    onClick={() => setAnunciosAbertos(true)}
-                  >
-                    Meus anúncios
-                  </button>
+                  <>
+                    <button
+                      className="workspace-trigger"
+                      type="button"
+                      onClick={() => setAnunciosAbertos(true)}
+                    >
+                      Meus anúncios
+                    </button>
+                    <button
+                      className="workspace-trigger"
+                      type="button"
+                      onClick={() => setReservasRecebidasAbertas(true)}
+                    >
+                      Reservas recebidas
+                    </button>
+                  </>
                 )}
                 <button
                   className="logout-trigger"
@@ -334,6 +346,9 @@ function App() {
       )}
       {reservasAbertas && (
         <MinhasReservasDialog onFechar={() => setReservasAbertas(false)} />
+      )}
+      {reservasRecebidasAbertas && (
+        <ReservasRecebidasDialog onFechar={() => setReservasRecebidasAbertas(false)} />
       )}
     </div>
   )

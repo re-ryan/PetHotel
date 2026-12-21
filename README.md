@@ -39,6 +39,10 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - validação transacional de espécies aceitas, disponibilidade do anúncio, sobreposição dos animais e capacidade por período;
 - cálculo da reserva por diária e por animal, com congelamento do valor aplicado no momento da solicitação;
 - consulta isolada das próprias reservas pelo tutor, sem exposição das reservas de outras contas;
+- confirmação e cancelamento de solicitações pelo anfitrião proprietário;
+- cancelamento de reservas pendentes ou confirmadas pelo tutor proprietário;
+- check-in e check-out pelo anfitrião, preservando os horários e o histórico da reserva;
+- tela de reservas recebidas com ações restritas ao estado atual da hospedagem;
 - cliente HTTP compartilhado no frontend para centralizar JSON, CSRF e tratamento de erros;
 - tratamento separado para falha de rede, erro HTTP e resposta inválida nas integrações;
 - testes automatizados no backend e no frontend;
@@ -49,7 +53,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - deploy em AWS Lightsail com Ubuntu 24.04;
 - proxy público Caddy com redirecionamento para HTTPS, certificado TLS automático e HSTS.
 
-As solicitações são criadas como `PENDENTE`. Confirmação, cancelamento, check-in, check-out e finalização permanecem para o próximo bloco do MVP.
+As solicitações são criadas como `PENDENTE` e percorrem o ciclo `CONFIRMADA` → `EM_ANDAMENTO` → `FINALIZADA`. Antes do check-in, tutor ou anfitrião podem encerrar a solicitação como `CANCELADA`.
 
 ## Tecnologias
 
@@ -109,6 +113,8 @@ export PETHOTEL_ADMIN_SENHA=uma-senha-segura
 ```
 
 Em produção com HTTPS, também defina `PETHOTEL_COOKIE_SEGURO=true`. Essa configuração impede o envio do cookie JWT por conexões HTTP.
+
+As regras de datas e os horários operacionais usam o fuso da JVM. No ambiente Docker, `PETHOTEL_TIME_ZONE` define esse fuso e assume `America/Sao_Paulo` por padrão; ajuste a variável caso a operação ocorra em outra região.
 
 Em seguida, inicie a aplicação:
 
@@ -310,15 +316,33 @@ Os endpoints exigem autenticação com perfil `TUTOR`. O catálogo inclui soment
 GET  http://localhost:8080/api/reservas
 GET  http://localhost:8080/api/reservas/{id}
 POST http://localhost:8080/api/reservas
+PUT  http://localhost:8080/api/reservas/{id}/cancelamento
 ```
 
-Os três endpoints exigem perfil `TUTOR`, e a solicitação também exige CSRF. O tutor e a propriedade dos animais são derivados do JWT: o corpo recebe somente anúncio, entrada, saída e os identificadores dos animais selecionados. A consulta por identificador combina a reserva com o tutor autenticado e devolve `404` para recursos alheios.
+Todos os endpoints exigem perfil `TUTOR`; a solicitação e o cancelamento também exigem CSRF. O tutor e a propriedade dos animais são derivados do JWT: o corpo recebe somente anúncio, entrada, saída e os identificadores dos animais selecionados. A consulta e o cancelamento combinam a reserva com o tutor autenticado e devolvem `404` para recursos alheios. O tutor pode cancelar somente reservas `PENDENTE` ou `CONFIRMADA`.
 
 A entrada pode ser a data atual ou uma data futura, e a saída deve ser posterior. A saída é exclusiva no cálculo e na sobreposição: uma reserva que começa no dia em que outra termina é permitida. Reservas `PENDENTE`, `CONFIRMADA` e `EM_ANDAMENTO` ocupam capacidade; `CANCELADA` e `FINALIZADA` não ocupam. A capacidade é contabilizada por quantidade de animais, e o mesmo animal não pode possuir reservas ativas sobrepostas nem mesmo em anúncios diferentes.
 
 O valor total é calculado no servidor como quantidade de diárias × quantidade de animais × valor da diária do anúncio. O valor aplicado a cada animal é copiado para `tb_reserva_animais`, preservando a contratação mesmo que o anfitrião altere o anúncio depois. As linhas do anúncio e dos animais selecionados recebem bloqueio pessimista durante a validação, reduzindo o risco de duas solicitações concorrentes ultrapassarem a capacidade ou reservarem o mesmo animal.
 
-No frontend, **“Solicitar reserva”** abre a seleção de datas e animais compatíveis dentro do catálogo; **“Minhas reservas”** apresenta o histórico do tutor e o estado atual de cada solicitação. Este bloco não oferece ações de mudança de status.
+No frontend, **“Solicitar reserva”** abre a seleção de datas e animais compatíveis dentro do catálogo; **“Minhas reservas”** apresenta o histórico do tutor, o estado atual e o cancelamento permitido antes do check-in.
+
+### Reservas recebidas pelo anfitrião
+
+```text
+GET http://localhost:8080/api/reservas-recebidas
+GET http://localhost:8080/api/reservas-recebidas/{id}
+PUT http://localhost:8080/api/reservas-recebidas/{id}/confirmacao
+PUT http://localhost:8080/api/reservas-recebidas/{id}/cancelamento
+PUT http://localhost:8080/api/reservas-recebidas/{id}/check-in
+PUT http://localhost:8080/api/reservas-recebidas/{id}/check-out
+```
+
+Os endpoints exigem perfil `ANFITRIAO`, e as transições também exigem CSRF. A propriedade é derivada do JWT e combinada com a reserva em todas as consultas e alterações; uma reserva de outro anfitrião é tratada como inexistente. A resposta informa o nome do tutor necessário à operação, mas não publica e-mail, contato ou outros dados pessoais.
+
+Somente uma reserva `PENDENTE` pode ser confirmada. O check-in exige uma reserva `CONFIRMADA` e fica disponível da data de entrada até antes da data de saída. O check-out exige uma reserva `EM_ANDAMENTO`. Pendentes ou confirmadas podem ser canceladas; reservas iniciadas, finalizadas ou canceladas não podem ser reabertas por esses endpoints. As alterações usam bloqueio pessimista da reserva para serializar ações concorrentes.
+
+No frontend, o botão **“Reservas recebidas”** mostra somente as reservas dos anúncios do anfitrião autenticado e oferece exclusivamente as ações compatíveis com cada estado.
 
 ## Verificação da integração
 
@@ -336,6 +360,8 @@ Com os dois projetos em execução:
 - o tutor autenticado pode abrir **“Explorar”** e consultar o catálogo real de anúncios ativos com suas fotografias;
 - o tutor pode solicitar uma reserva para seus animais compatíveis, respeitando disponibilidade, sobreposição e capacidade;
 - o tutor pode abrir **“Minhas reservas”** e consultar apenas as próprias solicitações com período, animais, diária congelada e total;
+- o tutor pode cancelar uma reserva pendente ou confirmada e liberar sua capacidade;
+- o anfitrião pode abrir **“Reservas recebidas”**, confirmar ou recusar solicitações e registrar check-in e check-out somente em suas reservas;
 - chamadas anônimas a dados protegidos recebem `401`, enquanto operações sem permissão recebem `403`.
 
 ## Testes
@@ -347,7 +373,7 @@ cd backend
 ./mvnw test
 ```
 
-O conjunto atual possui 63 testes automatizados.
+O conjunto atual possui 68 testes automatizados.
 
 ### Frontend
 
@@ -358,7 +384,7 @@ npm run lint
 npm run build
 ```
 
-O conjunto atual possui 55 testes automatizados, além das verificações de lint e build de produção.
+O conjunto atual possui 59 testes automatizados, além das verificações de lint e build de produção.
 
 ## Principais desafios
 
@@ -378,6 +404,8 @@ O conjunto atual possui 55 testes automatizados, além das verificações de lin
 - validar em conjunto espécies aceitas, propriedade e situação dos animais, capacidade e sobreposição temporal;
 - serializar solicitações concorrentes pelo anúncio e pelos animais sem bloquear reservas independentes de forma global;
 - congelar a diária contratada por animal e manter o cálculo do total exclusivamente no servidor;
+- modelar e proteger as transições da reserva sem criar uma entidade artificial de hospedagem;
+- impedir que tutor ou anfitrião alterem reservas alheias e serializar transições concorrentes da mesma reserva;
 - validar o conteúdo real das fotografias, limitar memória e armazenamento e remover metadados antes da persistência;
 - serializar uploads concorrentes do mesmo anúncio e reaproveitar corretamente posições liberadas após exclusões;
 - restringir o catálogo ao tutor e evitar a publicação de contato, endereço exato e identificadores internos do anfitrião;
@@ -401,6 +429,7 @@ PETHOTEL_BIND_ADDRESS=127.0.0.1
 PETHOTEL_HTTP_PORT=8088
 PETHOTEL_DOMAIN=pethotel.example.com
 PETHOTEL_COOKIE_SEGURO=true
+PETHOTEL_TIME_ZONE=America/Sao_Paulo
 ```
 
 Depois, execute:

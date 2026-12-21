@@ -2,6 +2,7 @@ package br.edu.infnet.pethotel.aplicacao;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import br.edu.infnet.pethotel.aplicacao.excecao.DisponibilidadeReservaException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
 import br.edu.infnet.pethotel.aplicacao.excecao.SolicitacaoReservaInvalidaException;
+import br.edu.infnet.pethotel.aplicacao.excecao.SituacaoReservaInvalidaException;
 import br.edu.infnet.pethotel.modelo.Animal;
 import br.edu.infnet.pethotel.modelo.Anuncio;
 import br.edu.infnet.pethotel.modelo.PerfilUsuario;
@@ -64,6 +66,81 @@ public class ReservaService {
 	public Reserva buscarDoTutor(Long id, Long idTutor) {
 		return reservaRepository.buscarDoTutor(id, idTutor)
 				.orElseThrow(() -> new RecursoNaoEncontradoException("a reserva", id));
+	}
+
+	@Transactional(readOnly = true)
+	public List<Reserva> listarDoAnfitriao(Long idUsuarioAnfitriao) {
+		return reservaRepository.listarDoAnfitriao(idUsuarioAnfitriao);
+	}
+
+	@Transactional(readOnly = true)
+	public Reserva buscarDoAnfitriao(Long id, Long idUsuarioAnfitriao) {
+		return reservaRepository.buscarDoAnfitriao(id, idUsuarioAnfitriao)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("a reserva", id));
+	}
+
+	@Transactional
+	public Reserva cancelarDoTutor(Long id, Long idTutor) {
+		Reserva reserva = reservaRepository.buscarDoTutorParaAtualizar(id, idTutor)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("a reserva", id));
+		validarCancelamento(reserva);
+		reserva.cancelar();
+		return salvarTransicao(reserva);
+	}
+
+	@Transactional
+	public Reserva confirmarDoAnfitriao(Long id, Long idUsuarioAnfitriao) {
+		Reserva reserva = buscarDoAnfitriaoParaAtualizar(id, idUsuarioAnfitriao);
+		if (reserva.getStatus() != StatusReserva.PENDENTE) {
+			throw new SituacaoReservaInvalidaException(
+					"Somente uma reserva pendente pode ser confirmada.");
+		}
+		if (!LocalDate.now().isBefore(reserva.getDataSaida())) {
+			throw new SituacaoReservaInvalidaException(
+					"O período da reserva já terminou e não pode mais ser confirmado.");
+		}
+		reserva.confirmar();
+		return salvarTransicao(reserva);
+	}
+
+	@Transactional
+	public Reserva cancelarDoAnfitriao(Long id, Long idUsuarioAnfitriao) {
+		Reserva reserva = buscarDoAnfitriaoParaAtualizar(id, idUsuarioAnfitriao);
+		validarCancelamento(reserva);
+		reserva.cancelar();
+		return salvarTransicao(reserva);
+	}
+
+	@Transactional
+	public Reserva realizarCheckInDoAnfitriao(Long id, Long idUsuarioAnfitriao) {
+		Reserva reserva = buscarDoAnfitriaoParaAtualizar(id, idUsuarioAnfitriao);
+		if (reserva.getStatus() != StatusReserva.CONFIRMADA) {
+			throw new SituacaoReservaInvalidaException(
+					"O check-in exige uma reserva confirmada.");
+		}
+		LocalDateTime momento = LocalDateTime.now();
+		LocalDate hoje = momento.toLocalDate();
+		if (hoje.isBefore(reserva.getDataEntrada())) {
+			throw new SituacaoReservaInvalidaException(
+					"O check-in estará disponível a partir da data de entrada.");
+		}
+		if (!hoje.isBefore(reserva.getDataSaida())) {
+			throw new SituacaoReservaInvalidaException(
+					"O período da reserva já terminou e não permite check-in.");
+		}
+		reserva.realizarCheckIn(momento);
+		return salvarTransicao(reserva);
+	}
+
+	@Transactional
+	public Reserva realizarCheckOutDoAnfitriao(Long id, Long idUsuarioAnfitriao) {
+		Reserva reserva = buscarDoAnfitriaoParaAtualizar(id, idUsuarioAnfitriao);
+		if (reserva.getStatus() != StatusReserva.EM_ANDAMENTO) {
+			throw new SituacaoReservaInvalidaException(
+					"O check-out exige uma reserva em andamento.");
+		}
+		reserva.realizarCheckOut(LocalDateTime.now());
+		return salvarTransicao(reserva);
 	}
 
 	@Transactional
@@ -207,5 +284,34 @@ public class ReservaService {
 					"O valor total da reserva ultrapassa o limite suportado.");
 		}
 		return total;
+	}
+
+	private Reserva buscarDoAnfitriaoParaAtualizar(Long id, Long idUsuarioAnfitriao) {
+		return reservaRepository.buscarDoAnfitriaoParaAtualizar(id, idUsuarioAnfitriao)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("a reserva", id));
+	}
+
+	private void validarCancelamento(Reserva reserva) {
+		if (reserva.getStatus() != StatusReserva.PENDENTE
+				&& reserva.getStatus() != StatusReserva.CONFIRMADA) {
+			throw new SituacaoReservaInvalidaException(
+					"Somente uma reserva pendente ou confirmada pode ser cancelada.");
+		}
+	}
+
+	private Reserva salvarTransicao(Reserva reserva) {
+		Reserva atualizada = reservaRepository.saveAndFlush(reserva);
+		carregarRelacionamentos(atualizada);
+		return atualizada;
+	}
+
+	private void carregarRelacionamentos(Reserva reserva) {
+		reserva.getAnuncio().getNome();
+		reserva.getAnuncio().getAnfitriao().getNomePublico();
+		reserva.getTutor().getNome();
+		reserva.getAnimais().forEach(item -> {
+			item.getAnimal().getNome();
+			item.getAnimal().getEspecie().getNome();
+		});
 	}
 }

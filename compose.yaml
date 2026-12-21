@@ -39,7 +39,7 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       SERVER_SHUTDOWN: graceful
       SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: 20s
-      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0} -Duser.timezone=${PETHOTEL_TIME_ZONE:-America/Sao_Paulo}"
     depends_on:
       postgres:
         condition: service_healthy

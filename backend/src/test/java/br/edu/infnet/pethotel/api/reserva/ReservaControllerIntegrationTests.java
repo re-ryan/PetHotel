@@ -257,16 +257,205 @@ class ReservaControllerIntegrationTests {
 				.andExpect(status().isForbidden());
 	}
 
+	@Test
+	void anfitriaoDeveConfirmarRealizarCheckInEFinalizarReservaRecebida() throws Exception {
+		Cookie anfitriao = cadastrarEAutenticarAnfitriao();
+		Long idAnuncio = cadastrarAnuncio(anfitriao, "Recanto da Nina", 2, "95.50", List.of(1L));
+		Cookie tutor = cadastrarEAutenticarTutor("Ryan", "ryan@example.com");
+		Long idAnimal = cadastrarAnimal(tutor, "Nina", 1L);
+		LocalDate entrada = LocalDate.now();
+		MvcResult criacao = solicitarReserva(tutor, idAnuncio, entrada, entrada.plusDays(1), idAnimal)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long idReserva = idDaResposta(criacao);
+
+		mockMvc.perform(get("/api/reservas-recebidas").cookie(anfitriao))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].id").value(idReserva))
+				.andExpect(jsonPath("$[0].nomeTutor").value("Ryan"))
+				.andExpect(jsonPath("$[0].emailTutor").doesNotExist());
+
+		acaoReservaRecebida(anfitriao, idReserva, "confirmacao")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CONFIRMADA"))
+				.andExpect(jsonPath("$.checkInEm").isEmpty());
+
+		acaoReservaRecebida(anfitriao, idReserva, "check-in")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("EM_ANDAMENTO"))
+				.andExpect(jsonPath("$.checkInEm").isNotEmpty())
+				.andExpect(jsonPath("$.checkOutEm").isEmpty());
+
+		acaoReservaRecebida(anfitriao, idReserva, "check-out")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("FINALIZADA"))
+				.andExpect(jsonPath("$.checkInEm").isNotEmpty())
+				.andExpect(jsonPath("$.checkOutEm").isNotEmpty());
+
+		mockMvc.perform(get("/api/reservas/{id}", idReserva).cookie(tutor))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("FINALIZADA"))
+				.andExpect(jsonPath("$.checkInEm").isNotEmpty())
+				.andExpect(jsonPath("$.checkOutEm").isNotEmpty());
+
+		entityManager.flush();
+		assertEquals("FINALIZADA", jdbcTemplate.queryForObject(
+				"SELECT status FROM tb_reservas WHERE id_reserva = ?",
+				String.class,
+				idReserva));
+		assertEquals(1, jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM tb_reservas WHERE id_reserva = ? AND check_in_em IS NOT NULL AND check_out_em IS NOT NULL",
+				Integer.class,
+				idReserva));
+	}
+
+	@Test
+	void deveRespeitarDataEOrdemDasTransicoesDaReserva() throws Exception {
+		Cookie anfitriao = cadastrarEAutenticarAnfitriao();
+		Long idAnuncio = cadastrarAnuncio(anfitriao, "Recanto da Nina", 2, "95.50", List.of(1L));
+		Cookie tutor = cadastrarEAutenticarTutor("Ryan", "ryan@example.com");
+		Long idAnimal = cadastrarAnimal(tutor, "Nina", 1L);
+		LocalDate entrada = LocalDate.now().plusDays(2);
+		MvcResult criacao = solicitarReserva(tutor, idAnuncio, entrada, entrada.plusDays(2), idAnimal)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long idReserva = idDaResposta(criacao);
+
+		acaoReservaRecebida(anfitriao, idReserva, "check-in")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensagem", containsString("confirmada")));
+		acaoReservaRecebida(anfitriao, idReserva, "check-out")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensagem", containsString("em andamento")));
+
+		acaoReservaRecebida(anfitriao, idReserva, "confirmacao")
+				.andExpect(status().isOk());
+		acaoReservaRecebida(anfitriao, idReserva, "confirmacao")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensagem", containsString("pendente")));
+		acaoReservaRecebida(anfitriao, idReserva, "check-in")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensagem", containsString("data de entrada")));
+	}
+
+	@Test
+	void cancelamentoDevePreservarHistoricoELiberarCapacidade() throws Exception {
+		Cookie anfitriao = cadastrarEAutenticarAnfitriao();
+		Long idAnuncio = cadastrarAnuncio(anfitriao, "Recanto da Nina", 1, "95.50", List.of(1L));
+		Cookie tutor = cadastrarEAutenticarTutor("Ryan", "ryan@example.com");
+		Long idNina = cadastrarAnimal(tutor, "Nina", 1L);
+		Cookie outroTutor = cadastrarEAutenticarTutor("Bia", "bia@example.com");
+		Long idMel = cadastrarAnimal(outroTutor, "Mel", 1L);
+		LocalDate entrada = LocalDate.now().plusDays(2);
+		MvcResult primeira = solicitarReserva(tutor, idAnuncio, entrada, entrada.plusDays(2), idNina)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long primeiraReserva = idDaResposta(primeira);
+
+		mockMvc.perform(apoio.comCsrf(put("/api/reservas/{id}/cancelamento", primeiraReserva)
+				.cookie(tutor)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CANCELADA"));
+
+		MvcResult segunda = solicitarReserva(outroTutor, idAnuncio, entrada, entrada.plusDays(2), idMel)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long segundaReserva = idDaResposta(segunda);
+		acaoReservaRecebida(anfitriao, segundaReserva, "confirmacao")
+				.andExpect(status().isOk());
+		acaoReservaRecebida(anfitriao, segundaReserva, "cancelamento")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("CANCELADA"));
+
+		assertEquals(2, jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM tb_reservas WHERE id_reserva IN (?, ?)",
+				Integer.class,
+				primeiraReserva,
+				segundaReserva));
+	}
+
+	@Test
+	void deveIsolarReservasRecebidasPeloAnfitriaoProprietarioEPorPerfil() throws Exception {
+		Cookie anfitriao = cadastrarEAutenticarAnfitriao();
+		Long idAnuncio = cadastrarAnuncio(anfitriao, "Recanto da Nina", 2, "95.50", List.of(1L));
+		Cookie tutor = cadastrarEAutenticarTutor("Ryan", "ryan@example.com");
+		Long idAnimal = cadastrarAnimal(tutor, "Nina", 1L);
+		LocalDate entrada = LocalDate.now().plusDays(1);
+		MvcResult criacao = solicitarReserva(tutor, idAnuncio, entrada, entrada.plusDays(1), idAnimal)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long idReserva = idDaResposta(criacao);
+		Cookie outroAnfitriao = cadastrarEAutenticarAnfitriao(
+				"Beto Responsável",
+				"beto@example.com",
+				"Casa do Beto");
+
+		mockMvc.perform(get("/api/reservas-recebidas").cookie(outroAnfitriao))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(0));
+		mockMvc.perform(get("/api/reservas-recebidas/{id}", idReserva).cookie(outroAnfitriao))
+				.andExpect(status().isNotFound());
+		acaoReservaRecebida(outroAnfitriao, idReserva, "confirmacao")
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/reservas-recebidas").cookie(tutor))
+				.andExpect(status().isForbidden());
+		mockMvc.perform(get("/api/reservas-recebidas"))
+				.andExpect(status().isUnauthorized());
+
+		usuarioService.garantirAdministradorInicial("Administrador", "admin@pethotel.com", "senha-segura");
+		Cookie administrador = apoio.autenticar("admin@pethotel.com");
+		mockMvc.perform(get("/api/reservas-recebidas").cookie(administrador))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void reservaEmAndamentoOuFinalizadaNaoDeveSerCanceladaNemReaberta() throws Exception {
+		Cookie anfitriao = cadastrarEAutenticarAnfitriao();
+		Long idAnuncio = cadastrarAnuncio(anfitriao, "Recanto da Nina", 2, "95.50", List.of(1L));
+		Cookie tutor = cadastrarEAutenticarTutor("Ryan", "ryan@example.com");
+		Long idAnimal = cadastrarAnimal(tutor, "Nina", 1L);
+		LocalDate entrada = LocalDate.now();
+		MvcResult criacao = solicitarReserva(tutor, idAnuncio, entrada, entrada.plusDays(1), idAnimal)
+				.andExpect(status().isCreated())
+				.andReturn();
+		Long idReserva = idDaResposta(criacao);
+
+		acaoReservaRecebida(anfitriao, idReserva, "confirmacao").andExpect(status().isOk());
+		acaoReservaRecebida(anfitriao, idReserva, "check-in").andExpect(status().isOk());
+		mockMvc.perform(apoio.comCsrf(put("/api/reservas/{id}/cancelamento", idReserva)
+				.cookie(tutor)))
+				.andExpect(status().isConflict());
+		acaoReservaRecebida(anfitriao, idReserva, "cancelamento")
+				.andExpect(status().isConflict());
+		acaoReservaRecebida(anfitriao, idReserva, "check-out")
+				.andExpect(status().isOk());
+		acaoReservaRecebida(anfitriao, idReserva, "check-out")
+				.andExpect(status().isConflict());
+		acaoReservaRecebida(anfitriao, idReserva, "confirmacao")
+				.andExpect(status().isConflict());
+	}
+
 	private Cookie cadastrarEAutenticarAnfitriao() throws Exception {
-		anfitriaoService.cadastrar(
+		return cadastrarEAutenticarAnfitriao(
 				"Ana Responsável",
 				"ana@example.com",
+				"Cantinho da Ana");
+	}
+
+	private Cookie cadastrarEAutenticarAnfitriao(
+			String nome,
+			String email,
+			String nomePublico) throws Exception {
+		anfitriaoService.cadastrar(
+				nome,
+				email,
 				"senha-segura",
-				"Cantinho da Ana",
+				nomePublico,
 				TipoAnfitriao.PET_SITTER,
 				"(21) 99999-9999",
 				"Cuidado individual.");
-		return apoio.autenticar("ana@example.com");
+		return apoio.autenticar(email);
 	}
 
 	private Cookie cadastrarEAutenticarTutor(String nome, String email) throws Exception {
@@ -355,6 +544,16 @@ class ReservaControllerIntegrationTests {
 						""".formatted(idAnuncio, entrada, saida, ids))));
 	}
 
+	private org.springframework.test.web.servlet.ResultActions acaoReservaRecebida(
+			Cookie anfitriao,
+			Long idReserva,
+			String acao) throws Exception {
+		return mockMvc.perform(apoio.comCsrf(put(
+				"/api/reservas-recebidas/{id}/{acao}",
+				idReserva,
+				acao).cookie(anfitriao)));
+	}
+
 	private String corpoAnuncio(
 			String nome,
 			int capacidade,
@@ -380,5 +579,11 @@ class ReservaControllerIntegrationTests {
 	private Long idDoLocation(MvcResult resultado) {
 		String location = resultado.getResponse().getHeader("Location");
 		return Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+	}
+
+	private Long idDaResposta(MvcResult resultado) throws Exception {
+		return ((Number) JsonPath.read(
+				resultado.getResponse().getContentAsString(),
+				"$.id")).longValue();
 	}
 }

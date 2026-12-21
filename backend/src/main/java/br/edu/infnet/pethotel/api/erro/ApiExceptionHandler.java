@@ -17,6 +17,7 @@ import br.edu.infnet.pethotel.aplicacao.excecao.ImagemAnuncioInvalidaException;
 import br.edu.infnet.pethotel.aplicacao.excecao.LimiteFotosAnuncioException;
 import br.edu.infnet.pethotel.aplicacao.excecao.RecursoNaoEncontradoException;
 import br.edu.infnet.pethotel.aplicacao.excecao.SolicitacaoReservaInvalidaException;
+import br.edu.infnet.pethotel.aplicacao.excecao.SituacaoReservaInvalidaException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -84,6 +85,16 @@ public class ApiExceptionHandler {
 		return resposta(
 				HttpStatus.CONFLICT,
 				"Período indisponível",
+				exception.getMessage(),
+				Map.of());
+	}
+
+	@ExceptionHandler(SituacaoReservaInvalidaException.class)
+	public ResponseEntity<ErroResponse> tratarSituacaoReservaInvalida(
+			SituacaoReservaInvalidaException exception) {
+		return resposta(
+				HttpStatus.CONFLICT,
+				"Situação da reserva inválida",
 				exception.getMessage(),
 				Map.of());
 	}
