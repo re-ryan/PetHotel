@@ -4,7 +4,7 @@ Plataforma acadêmica que conecta tutores a hotéis, creches e pet sitters, dese
 
 ## Estado atual
 
-O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do frontend** e iniciou a **Etapa 6.5 — melhorias do MVP comercial**. As entregas acadêmicas foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca`, `etapa-5-melhorias-jwt` e `etapa-6-deploy`. A tag da Etapa 6.5 será criada somente após o encerramento de todos os seus blocos. Foram implementados:
+O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do frontend** e a **Etapa 6.5 — melhorias do MVP comercial**. As entregas foram preservadas pelas tags `etapa-0-ambiente`, `etapa-1-integracao`, `etapa-2-create-read`, `etapa-3-update-delete`, `etapa-4-seguranca`, `etapa-5-melhorias-jwt`, `etapa-6-deploy` e `etapa-6.5-melhorias-mvp`. Foram implementados:
 
 - backend Spring Boot integrado ao frontend React por APIs REST;
 - persistência com PostgreSQL, JPA/Hibernate e migrações Flyway;
@@ -18,7 +18,7 @@ O projeto concluiu a **Etapa 6 — Implantação, containers e deploy do fronten
 - proteção CSRF no login, cadastro, atualização e desativação;
 - revogação persistente do JWT no logout e na desativação da conta;
 - logout seguro integrado ao frontend;
-- recuperação de senha por link temporário e de uso único enviado por SMTP;
+- recuperação de senha por link temporário e de uso único, com entrega por SMTP configurável;
 - tokens de recuperação armazenados somente como hash e invalidação dos JWTs anteriores após a troca;
 - autorização por perfil e pela propriedade do cadastro;
 - edição do nome e do e-mail somente pelo próprio tutor autenticado;
@@ -440,6 +440,8 @@ O conjunto atual possui 65 testes automatizados, além das verificações de lin
 O ambiente público está disponível em:
 
 <https://pethotel.77-112-89-13.sslip.io/>
+
+Esse ambiente executa a versão encerrada da Etapa 6.5. O fluxo de recuperação está implementado, mas a entrega do link permanece desabilitada até a configuração de um provedor SMTP e de suas credenciais. Enquanto o envio estiver desligado, a solicitação mantém a resposta pública genérica e não cria um token sem possibilidade de entrega.
 
 A implantação utiliza uma instância AWS Lightsail `small_3_0` em `us-east-2`, com Ubuntu 24.04, Docker e 2 GB de swap para apoiar o build. Os serviços React/Nginx, Spring Boot e PostgreSQL são executados pelo Compose; Caddy é o único ponto público nas portas 80 e 443. O backend e o PostgreSQL permanecem somente na rede interna, e a publicação auxiliar do frontend é vinculada ao endereço de loopback por padrão.
 
