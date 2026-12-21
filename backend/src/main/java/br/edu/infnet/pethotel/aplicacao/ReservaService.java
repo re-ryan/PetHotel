@@ -29,9 +29,16 @@ import br.edu.infnet.pethotel.repositorio.ReservaAnimalRepository;
 import br.edu.infnet.pethotel.repositorio.ReservaRepository;
 import br.edu.infnet.pethotel.repositorio.UsuarioRepository;
 
+/**
+ * Coordena as regras do ciclo de reservas. As consultas de escrita usadas neste
+ * serviço bloqueiam o anúncio, os animais e a própria reserva para impedir que
+ * solicitações concorrentes ultrapassem a capacidade ou reservem o mesmo animal
+ * no mesmo período.
+ */
 @Service
 public class ReservaService {
 
+	// Reservas nestes estados continuam ocupando vagas no período solicitado.
 	private static final Set<StatusReserva> STATUS_QUE_OCUPAM_CAPACIDADE = EnumSet.of(
 			StatusReserva.PENDENTE,
 			StatusReserva.CONFIRMADA,
@@ -143,6 +150,12 @@ public class ReservaService {
 		return salvarTransicao(reserva);
 	}
 
+	/**
+	 * Cria a reserva somente depois de validar, no servidor, o período, a
+	 * propriedade dos animais, as espécies aceitas, as sobreposições e a
+	 * capacidade. O valor diário vigente é copiado para cada animal para preservar
+	 * o preço contratado mesmo que o anúncio seja alterado posteriormente.
+	 */
 	@Transactional
 	public Reserva solicitar(
 			Long idTutor,

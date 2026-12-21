@@ -23,6 +23,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import br.edu.infnet.pethotel.aplicacao.excecao.ImagemAnuncioInvalidaException;
 
+/**
+ * Valida o conteúdo real da imagem e a recodifica antes da persistência. A
+ * normalização limita dimensões e tamanho, remove metadados do arquivo original
+ * e evita confiar apenas no nome ou no tipo informado pelo navegador.
+ */
 @Component
 public class ImagemAnuncioProcessor {
 

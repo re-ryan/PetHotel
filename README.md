@@ -441,7 +441,7 @@ O ambiente público está disponível em:
 
 <https://pethotel.77-112-89-13.sslip.io/>
 
-Esse ambiente executa a versão encerrada da Etapa 6.5. O fluxo de recuperação está implementado, mas a entrega do link permanece desabilitada até a configuração de um provedor SMTP e de suas credenciais. Enquanto o envio estiver desligado, a solicitação mantém a resposta pública genérica e não cria um token sem possibilidade de entrega.
+Esse ambiente executa a versão encerrada da Etapa 6.5. O fluxo de recuperação está implementado e o ambiente publicado utiliza o Amazon SES por SMTP. Como a conta permanece no sandbox do SES, o envio real fica restrito a endereços verificados; solicitações para os usuários fictícios de demonstração continuam recebendo a resposta pública genérica, sem expor a existência da conta.
 
 A implantação utiliza uma instância AWS Lightsail `small_3_0` em `us-east-2`, com Ubuntu 24.04, Docker e 2 GB de swap para apoiar o build. Os serviços React/Nginx, Spring Boot e PostgreSQL são executados pelo Compose; Caddy é o único ponto público nas portas 80 e 443. O backend e o PostgreSQL permanecem somente na rede interna, e a publicação auxiliar do frontend é vinculada ao endereço de loopback por padrão.
 

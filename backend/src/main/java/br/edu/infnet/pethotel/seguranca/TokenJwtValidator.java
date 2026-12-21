@@ -10,6 +10,11 @@ import br.edu.infnet.pethotel.modelo.PerfilUsuario;
 import br.edu.infnet.pethotel.modelo.Usuario;
 import br.edu.infnet.pethotel.repositorio.UsuarioRepository;
 
+/**
+ * Complementa a validação criptográfica do JWT com o estado atual da conta.
+ * Assim, inativação, mudança de perfil, redefinição de senha e logout invalidam
+ * tokens ainda não expirados.
+ */
 @Component
 public class TokenJwtValidator implements OAuth2TokenValidator<Jwt> {
 

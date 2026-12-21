@@ -7,6 +7,11 @@ import org.springframework.stereotype.Component;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Aceita o token pelo cabeçalho Authorization ou pelo cookie HttpOnly. Nas rotas
+ * públicas, um cookie antigo é ignorado para que um JWT expirado não impeça o
+ * usuário de entrar, cadastrar-se ou recuperar a senha.
+ */
 @Component
 public class CookieBearerTokenResolver implements BearerTokenResolver {
 
